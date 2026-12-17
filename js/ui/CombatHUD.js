@@ -5,7 +5,7 @@
 import { G } from '../core/GameState.js';
 import { AssetLoader } from '../core/AssetLoader.js';
 import { drawCombatScoreHUD } from '../systems/LeaderboardSystem.js';
-import { getPlayerModifiers } from '../systems/ProgressionSystem.js';
+import { getPlayerModifiers, getPlayerMaxHp } from '../systems/ProgressionSystem.js';
 import { isPerfectChargeWindow } from '../entities/Player.js';
 import { LANE_DEFS } from '../core/RushStage3D.js';
 import { ptx } from '../core/PixelFont.js';
@@ -27,7 +27,8 @@ export function hudAix(x, y, life, ch) {
   const f = (G.T % 260) >= 250 ? 3 : 0;
   G.g.drawImage(I, 124 * f, 0, 124, 77, x, y, 124, 77);
   if (P && P.naturalWidth) {
-    const n = Math.ceil((Math.max(0, life) / 32) * 20 - 0.01);
+    const maxHp = Math.max(1, getPlayerMaxHp());
+    const n = Math.ceil((Math.max(0, life) / maxHp) * 20 - 0.01);
     for (let i = 0; i < n && i < 20; i++) {
       const cx = x + 38 + 4 * i;
       if (i == 19) G.g.drawImage(P, 12, 0, 3, 3, cx, y + 8, 3, 3);
@@ -58,7 +59,8 @@ export function hudAiz(x, y, life, ch) {
   }
   G.g.drawImage(I, 126 * f, 0, 126, 79, x, y, 126, 79);
   if (P && P.naturalWidth) {
-    const n = Math.ceil((Math.max(0, life) / 32) * 20 - 0.01);
+    const maxHp = Math.max(1, getPlayerMaxHp());
+    const n = Math.ceil((Math.max(0, life) / maxHp) * 20 - 0.01);
     for (let i = 0; i < n && i < 20; i++) {
       const cx = x + 38 + 4 * i;
       if (i == 19) G.g.drawImage(P, 12, 0, 3, 3, cx, y + 9, 3, 3);

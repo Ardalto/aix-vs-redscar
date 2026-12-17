@@ -55,6 +55,9 @@ export const G = {
   // Fluxo geral
   scene: 'title',
   paused: false,
+  confirmMenuOpen: false,
+  devMode: false,
+  lowPerf: false,
   shopOpen: false,
   bagOpen: false,
   labModal: null,

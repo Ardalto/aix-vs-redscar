@@ -21,6 +21,40 @@
   <div id="app">
     <canvas id="c" width="1280" height="720"></canvas>
 
+    <!-- Marca d'água nos 4 cantos da tela -->
+    <div id="dev-watermarks" aria-hidden="true">
+      <span class="dev-wm wm-tl">Jogo em desenvolvimento</span>
+      <span class="dev-wm wm-tr">Jogo em desenvolvimento</span>
+      <span class="dev-wm wm-bl">Jogo em desenvolvimento</span>
+      <span class="dev-wm wm-br">Jogo em desenvolvimento</span>
+    </div>
+
+    <!-- Menu Mobile (3 barrinhas no topo direito: START / SELECT / GIRAR / REINICIAR) -->
+    <button id="mob-menu-btn" aria-label="Menu de controle" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+    <div id="mob-menu-drawer" aria-hidden="true">
+      <button class="mob-act" id="mob-sta">PAUSAR (START)</button>
+      <button class="mob-act" id="mob-sel">MENU INICIAL (SELECT)</button>
+      <button class="mob-act" id="mob-max">GIRAR TELA / CHEIA</button>
+      <button class="mob-act" id="mob-rst">REINICIAR</button>
+    </div>
+
+    <!-- Confirmação para voltar ao Menu Inicial -->
+    <div id="confirm-menu-modal" role="dialog" aria-modal="true" aria-hidden="true">
+      <div class="cm-box">
+        <div class="cm-title" id="cm-title">VOLTAR AO MENU INICIAL?</div>
+        <div class="cm-sub" id="cm-sub">O progresso da luta atual será perdido.</div>
+        <div class="cm-btns">
+          <button class="cm-btn yes" id="cm-yes">SIM</button>
+          <button class="cm-btn no on" id="cm-no">NÃO</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast do Modo Desenvolvedor -->
+    <div id="dev-toast" aria-live="polite"></div>
+
     <!-- Painel Flutuante de Calibração 3D Box & 2 Ruas (Project RUSH) -->
     <div class="rush-top-actions rush-ui-hidden" id="rushTopActions">
       <button class="rush-btn primary" id="rushBtnCalib">Calibrar 3D (Tab)</button>

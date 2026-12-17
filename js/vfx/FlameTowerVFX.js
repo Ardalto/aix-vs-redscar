@@ -105,6 +105,7 @@ export class FlameTowerVFX {
       }
     }
 
+    if (this.groundBurns.length >= 8) this.groundBurns.shift();
     this.groundBurns.push({
       impactX: clampedX,
       biasDir: spreadSign,
@@ -118,6 +119,7 @@ export class FlameTowerVFX {
       endParticlesSpawned: false,
     });
 
+    if (this.groundSparks.length >= 24) return;
     const count = Math.random() < 0.6 ? 1 : 2;
     for (let i = 0; i < count; i++) {
       const dirSign = i === 0 ? spreadSign : -spreadSign;

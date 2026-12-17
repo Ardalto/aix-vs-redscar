@@ -54,7 +54,8 @@ export const DEFCFG = () => ({
   },
   gdz: 0.35,
   tc: { t: 'S', l: 'D', b: 'J', lh: 0, sc: 1, op: 0.9, dz: 0.12, nm: 0 },
-  vol: { g: 1, e: 0.7, m: 0.35 },
+  vol: { g: 0.3, e: 0.3, m: 0.4 },
+  volV3: true,
   lang: 'pt',
   df: 'n',
   ch: 'aix',
@@ -72,10 +73,16 @@ try {
 
 (function normalizeCFG() {
   const d = DEFCFG();
+  const needsVolMigration = CFG.volV3 !== true;
   for (const k in d) if (CFG[k] == null) CFG[k] = d[k];
   for (const k in d.kb) if (!Array.isArray(CFG.kb[k])) CFG.kb[k] = d.kb[k];
   for (const k in d.gp) if (!Array.isArray(CFG.gp[k])) CFG.gp[k] = d.gp[k];
   for (const k in d.tc) if (CFG.tc[k] == null) CFG.tc[k] = d.tc[k];
+  if (needsVolMigration) {
+    CFG.vol = { g: 0.3, e: 0.3, m: 0.4 };
+    CFG.volV3 = true;
+    try { localStorage.setItem(CFGKEY, JSON.stringify(CFG)); } catch {}
+  }
   for (const k in d.vol) if (CFG.vol[k] == null) CFG.vol[k] = d.vol[k];
   if (!['auto', 'kb', 'touch', 'gp'].includes(CFG.inputDevice)) CFG.inputDevice = 'auto';
   if (!GAMEPAD_PROFILES[CFG.gpProfile]) CFG.gpProfile = 'auto';
@@ -421,8 +428,8 @@ export function renderCfg(tab, anim) {
     return;
   }
 
-  // Aba Controle: Sala de Testes + Formato + Tipo de Controle Ativo + Sub-abas de Configuração
-  if (_hooks.onEnterTest) {
+  // Aba Controle: Sala de Testes (somente no Modo Desenvolvedor) + Formato + Tipo de Controle Ativo + Sub-abas de Configuração
+  if (_hooks.onEnterTest && G.devMode) {
     const hl = el('div', 'hl');
     hl.appendChild(el('b', '', tr('testT')));
     hl.appendChild(el('span', '', tr('testD')));

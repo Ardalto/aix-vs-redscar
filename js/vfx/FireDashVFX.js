@@ -93,11 +93,12 @@ export class FireDashVFX {
     this.trailSamples = [];
     this.hitBursts = [];
     this.active = null; // estado sincronizado com dh/ch do RedScar
+    this._bladeRenderTick = 0;
   }
 
   appendTrailSamples(x0, y0, x1, y1) {
     const dist = Math.hypot(x1 - x0, y1 - y0);
-    const steps = Math.max(1, Math.ceil(dist / 2));
+    const steps = Math.max(1, Math.min(8, Math.ceil(dist / 2.5)));
     const last = this.trailSamples.length > 0 ? this.trailSamples[this.trailSamples.length - 1] : null;
     for (let i = 1; i <= steps; i++) {
       const t = i / steps;
@@ -105,6 +106,9 @@ export class FireDashVFX {
       const sy = y0 + (y1 - y0) * t;
       if (last && Math.hypot(sx - last.x, sy - last.y) < 1.8 && i < steps) continue;
       this.trailSamples.push({ x: sx, y: sy, createdAt: this.time });
+    }
+    if (this.trailSamples.length > 72) {
+      this.trailSamples.splice(0, this.trailSamples.length - 72);
     }
   }
 
@@ -391,6 +395,9 @@ export class FireDashVFX {
   }
 
   renderFierceLivingBlade(currentLen, seed) {
+    // Atualiza a textura pixel-a-pixel a 30Hz (em vez de 60Hz) mantendo fluidez com metade do custo de CPU
+    this._bladeRenderTick = ((this._bladeRenderTick || 0) + 1) & 1;
+    if (this._bladeRenderTick === 1 && currentLen > 8) return;
     const w = this.bladeLocalCanvas.width;
     const h = this.bladeLocalCanvas.height;
     this.bladeLocalCtx.clearRect(0, 0, w, h);

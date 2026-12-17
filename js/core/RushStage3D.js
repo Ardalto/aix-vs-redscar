@@ -577,14 +577,18 @@ export function drawIndividualFxAndPartsIn3D(gctx, sprFn, dotFn, defaultZ = LANE
       });
     }
   }
-  for (const q of G.parts) {
+  const lowPerf = !!G.lowPerf;
+  const ringStep = lowPerf ? 0.52 : 0.30;
+  for (let i = 0; i < G.parts.length; i++) {
+    const q = G.parts[i];
+    if (lowPerf && q.l <= 2) continue;
     const qx = q.x - xOffset;
     const qz = q.z != null ? q.z : defaultZ;
     withLogicalPlaneIn3D(gctx, qx, q.y, qz, () => {
       gctx.globalAlpha = Math.min(1, (q.l / q.m) * 1.5);
       if (q.ring) {
         gctx.fillStyle = q.c;
-        for (let a = 0; a < 6.28; a += 0.25) {
+        for (let a = 0; a < 6.28; a += ringStep) {
           gctx.fillRect((qx + Math.cos(a) * q.r) | 0, (q.y + Math.sin(a) * q.r) | 0, 2, 2);
         }
       } else {
@@ -974,30 +978,159 @@ export function withLogicalOverlay(gctx, fn) {
 }
 
 /**
- * Projeta uma porta lateral da sala (esquerda/direita) alinhada na parede 3D.
+ * Configuração oficial da Porta 2.5D (Porta2-5D.txt):
+ * 17 frames (0..16), 8 FPS, proporção 2.2x2.2, extrusão ativa (0.1 / 2px).
+ */
+export const DOOR_25D_CONFIG = Object.freeze({
+  cols: 17,
+  rows: 1,
+  totalFrames: 17,
+  maxFrame: 16,
+  fps: 8,
+  stepPerTick60Hz: 8 / 60,
+  width: 2.2,
+  height: 2.2,
+  extrudeActive: true,
+  extrudeHeight: 0.1,
+  edgeAreaPx: 2,
+});
+
+/**
+ * Projeta a Porta 2.5D (17 quadros com extrusão 3D real) COLADA diretamente no plano
+ * da parede lateral 3D (x = ±halfW) em TODAS as entradas e saídas do jogo.
  */
 export function drawDoorIn3D(gctx, img, frame, side, laneZ = LANE_DEFS[0].z, floorY = null) {
-  if (!img || !img.naturalWidth) return;
+  const doorImg = AssetLoader.getImage('doorBossPurple') || img;
+  if (!doorImg || !doorImg.naturalWidth) return;
+
   const cam = RushStage.cam;
   const halfW = getStageBoxHalfW(G.ph);
-  const wx = side === 'right' ? halfW - 6 : -halfW + 6;
-  const proj = cam.project(wx, 0, laneZ);
-  const s = logicalSpriteScale(proj.scale);
-  const LB_DOOR_BOSS = AssetLoader.getImage('doorBossPurple');
+  const wxWall = side === 'right' ? halfW : -halfW;
+  const inward = side === 'right' ? -1 : 1;
+
   const fw = 72, fh = 110;
-  const isBoss = img === LB_DOOR_BOSS;
-  const frames = (img.naturalWidth / fw) | 0;
-  const fi = Math.max(0, Math.min(frames - 1, frame | 0));
-  const left = isBoss ? 4 : 28;
-  const right = isBoss ? 68 : 47;
-  const bottom = isBoss ? 106 : 105;
-  const drawX = side === 'right' ? -right : -left;
-  const drawY = -bottom;
+  const frames = Math.max(1, (doorImg.naturalWidth / fw) | 0);
+  const fi = Math.max(0, Math.min(frames - 1, Math.round(frame || 0)));
+
+  // Recorte justo da arte útil da porta 2.5D (17 frames)
+  const cropL = 3;
+  const cropR = 69;
+  const cropT = 2;
+  const cropB = 109;
+  const srcW = Math.max(1, cropR - cropL);
+  const srcH = Math.max(1, cropB - cropT);
+
+  // Proporção 2.5D robusta (Porta2-5D.txt: 2.2 x 2.2 + extrudeHeight: 0.1)
+  const doorDepth = 148;
+  const doorHeight = 220;
+  const extrudeX = 14; // relevo/extrusão 2.5D saliente a partir da parede lateral
+  const zFront = Math.max(BOX_Z_FRONT + 8, laneZ - doorDepth * 0.48);
+  const zBack = Math.min(BOX_Z_BACK - 14, zFront + doorDepth);
+  const wxFace = wxWall + inward * extrudeX;
+
+  // Cantos no plano da parede (base da extrusão) e no plano frontal extrudado
+  const wBF = cam.project(wxWall, 0, zFront);
+  const wBB = cam.project(wxWall, 0, zBack);
+  const wTF = cam.project(wxWall, doorHeight, zFront);
+  const wTB = cam.project(wxWall, doorHeight, zBack);
+
+  const fBF = cam.project(wxFace, 0, zFront);
+  const fBB = cam.project(wxFace, 0, zBack);
+  const fTF = cam.project(wxFace, doorHeight, zFront);
+  const fTB = cam.project(wxFace, doorHeight, zBack);
+
+  const openRatio = Math.max(0, Math.min(1, (fi - 5) / 11));
+
   gctx.save();
-  gctx.translate(proj.x, proj.y);
-  gctx.scale(s, s);
+
+  // 1. Fundo do vão do portal na parede (profundidade escura + brilho suave quando abre)
+  gctx.beginPath();
+  gctx.moveTo(wTF.x, wTF.y);
+  gctx.lineTo(wTB.x, wTB.y);
+  gctx.lineTo(wBB.x, wBB.y);
+  gctx.lineTo(wBF.x, wBF.y);
+  gctx.closePath();
+  gctx.fillStyle = openRatio > 0.05
+    ? `rgba(12, 22, 46, ${(0.88 + openRatio * 0.1).toFixed(2)})`
+    : 'rgba(10, 8, 22, 0.92)';
+  gctx.fill();
+
+  if (openRatio > 0.08) {
+    const portalGrad = gctx.createLinearGradient(wTF.x, wTF.y, fBB.x, fBB.y);
+    portalGrad.addColorStop(0, `rgba(125, 211, 252, ${(0.18 * openRatio).toFixed(3)})`);
+    portalGrad.addColorStop(0.5, `rgba(192, 132, 252, ${(0.24 * openRatio).toFixed(3)})`);
+    portalGrad.addColorStop(1, `rgba(56, 189, 248, ${(0.16 * openRatio).toFixed(3)})`);
+    gctx.fillStyle = portalGrad;
+    gctx.fill();
+  }
+
+  // 2. Faces laterais da extrusão 2.5D (topo, pilar frontal e pilar traseiro metálico)
+  const drawQuad2D = (pts, fill, stroke) => {
+    gctx.beginPath();
+    gctx.moveTo(pts[0].x, pts[0].y);
+    for (let k = 1; k < pts.length; k++) gctx.lineTo(pts[k].x, pts[k].y);
+    gctx.closePath();
+    gctx.fillStyle = fill;
+    gctx.fill();
+    if (stroke) {
+      gctx.strokeStyle = stroke;
+      gctx.lineWidth = 1.2;
+      gctx.stroke();
+    }
+  };
+
+  // Pilar do fundo (lado voltado para o fundo da sala)
+  drawQuad2D([wTB, fTB, fBB, wBB], '#1c2440', 'rgba(148, 178, 228, 0.45)');
+  // Topo da extrusão 2.5D
+  drawQuad2D([wTF, wTB, fTB, fTF], '#2d375c', 'rgba(180, 206, 255, 0.55)');
+  // Pilar frontal (lado mais próximo da câmera)
+  drawQuad2D([wTF, fTF, fBF, wBF], '#232c4c', 'rgba(155, 190, 245, 0.5)');
+
+  // 3. Face principal do spritesheet 2.5D em 8 fatias com perspectiva 3D exata
+  const slices = 8;
+  const zStart = side === 'left' ? zFront : zBack;
+  const zEnd = side === 'left' ? zBack : zFront;
   gctx.imageSmoothingEnabled = false;
-  gctx.drawImage(img, fi * fw, 0, fw, fh, drawX, drawY, fw, fh);
+
+  for (let i = 0; i < slices; i++) {
+    const u0 = i / slices;
+    const u1 = (i + 1) / slices;
+    const za = zStart + (zEnd - zStart) * u0;
+    const zb = zStart + (zEnd - zStart) * u1;
+
+    const pTA = cam.project(wxFace, doorHeight, za);
+    const pTB = cam.project(wxFace, doorHeight, zb);
+    const pBA = cam.project(wxFace, 0, za);
+
+    const sx = fi * fw + cropL + u0 * srcW;
+    const sw = Math.max(0.5, (u1 - u0) * srcW);
+
+    const dxX = pTB.x - pTA.x;
+    const dxY = pTB.y - pTA.y;
+    const dyX = pBA.x - pTA.x;
+    const dyY = pBA.y - pTA.y;
+
+    gctx.save();
+    gctx.transform(
+      (dxX * 1.03) / sw, (dxY * 1.03) / sw,
+      dyX / srcH, dyY / srcH,
+      pTA.x, pTA.y
+    );
+    gctx.drawImage(doorImg, sx, cropT, sw, srcH, 0, 0, sw, srcH);
+    gctx.restore();
+  }
+
+  // Contorno fino na junção da porta com a parede/piso
+  gctx.beginPath();
+  gctx.moveTo(fTF.x, fTF.y);
+  gctx.lineTo(fTB.x, fTB.y);
+  gctx.lineTo(fBB.x, fBB.y);
+  gctx.lineTo(fBF.x, fBF.y);
+  gctx.closePath();
+  gctx.strokeStyle = fi >= 16 ? 'rgba(110, 255, 180, 0.55)' : 'rgba(148, 178, 228, 0.32)';
+  gctx.lineWidth = 1.5;
+  gctx.stroke();
+
   gctx.restore();
 }
 
@@ -1094,13 +1227,15 @@ export function initRushCalibUI() {
 }
 
 export function setRushCalibVisible(visible) {
+  const showIt = !!(visible && G.devMode);
   const top = document.getElementById('rushTopActions');
   const drawer = document.getElementById('rushCalibDrawer');
-  if (top) top.classList.toggle('rush-ui-hidden', !visible);
-  if (!visible && drawer) drawer.classList.add('rush-ui-hidden');
+  if (top) top.classList.toggle('rush-ui-hidden', !showIt);
+  if (!showIt && drawer) drawer.classList.add('rush-ui-hidden');
 }
 
 export function toggleRushCalibDrawer() {
+  if (!G.devMode) return;
   const drawer = document.getElementById('rushCalibDrawer');
   if (drawer) drawer.classList.toggle('rush-ui-hidden');
 }

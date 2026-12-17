@@ -21,12 +21,13 @@ import {
   generateRandomPlayerName,
   sanitizePlayerName,
 } from '../systems/LeaderboardSystem.js';
+import { syncActiveCharProg } from '../systems/ProgressionSystem.js';
 
 const ROSTER = [
   { id: 'aix', label: 'AIX', subPt: 'Operadora Rosa', subEn: 'Pink Operator', cardMaior: 'rushCardRosaMaior', cardMenor: 'rushCardRosaMenor', glowColor: '255, 110, 210' },
-  { id: 'aiz', label: 'AIZ', subPt: 'Operador Azul',  subEn: 'Blue Operator', cardMaior: 'rushCardAzulMaior', cardMenor: 'rushCardAzulMenor', glowColor: '78, 188, 255' },
+  { id: 'aiz', label: 'AIZ', subPt: 'Operadora Azul', subEn: 'Blue Operator', cardMaior: 'rushCardAzulMaior', cardMenor: 'rushCardAzulMenor', glowColor: '78, 188, 255' },
   { id: 'aix', label: 'AIX', subPt: 'Operadora Rosa', subEn: 'Pink Operator', cardMaior: 'rushCardRosaMaior', cardMenor: 'rushCardRosaMenor', glowColor: '255, 110, 210' },
-  { id: 'aiz', label: 'AIZ', subPt: 'Operador Azul',  subEn: 'Blue Operator', cardMaior: 'rushCardAzulMaior', cardMenor: 'rushCardAzulMenor', glowColor: '78, 188, 255' },
+  { id: 'aiz', label: 'AIZ', subPt: 'Operadora Azul', subEn: 'Blue Operator', cardMaior: 'rushCardAzulMaior', cardMenor: 'rushCardAzulMenor', glowColor: '78, 188, 255' },
 ];
 
 const DIFF_LIST = [
@@ -150,7 +151,7 @@ export function initMenuState() {
     charGridMaskW: 280,
     modalChoice: 0,
     confirmBurst: 0,
-    reg: { name: getPlayerProfile().name, btnIdx: 2, keyIdx: -1, kbOverride: null },
+    reg: { name: getPlayerProfile().name, defaultName: getPlayerProfile().name, isDefault: true, btnIdx: 2, keyIdx: -1, kbOverride: null },
     pts: [],
   };
   G.CUR = G.CH[cs] || G.CH.aix;
@@ -229,18 +230,33 @@ function regLayout(W, H) {
 function applyRegChar(ch) {
   const r = G.MS.reg;
   if (ch === '<') {
-    r.name = r.name.slice(0, -1);
+    if (r.isDefault) {
+      r.name = '';
+      r.isDefault = false;
+    } else {
+      r.name = r.name.slice(0, -1);
+    }
     sfx('mnav', 0.8);
-  } else if (r.name.length < 10) {
-    r.name = sanitizePlayerName(r.name + ch);
-    sfx('mnav', 1.15);
+  } else {
+    // Substitui automaticamente o nome predefinido assim que o jogador digita/clica/usa o joystick
+    if (r.isDefault) {
+      r.name = '';
+      r.isDefault = false;
+    }
+    if (r.name.length < 10) {
+      r.name = sanitizePlayerName(r.name + ch);
+      sfx('mnav', 1.15);
+    }
   }
 }
 
 function confirmReg() {
   const m = G.MS;
-  const saved = setPlayerName(m.reg.name);
+  const rawName = (m.reg.name || '').trim() || m.reg.defaultName;
+  const saved = setPlayerName(rawName);
   m.reg.name = saved.name;
+  m.reg.defaultName = saved.name;
+  m.reg.isDefault = false;
   sfx('mok');
   startGameFromMenu();
 }
@@ -273,6 +289,7 @@ function goToDiff() {
   const chosen = ROSTER[m.charQueue[0]] || ROSTER[0];
   m.cs = chosen.id;
   G.CUR = G.CH[m.cs] || G.CH.aix;
+  syncActiveCharProg();
   m.scr = 'diff';
   m.diffBlink = 0;
   m.diffPending = false;
@@ -283,8 +300,11 @@ function goToDiff() {
 
 function goToReg() {
   const m = G.MS;
+  const profName = getPlayerProfile().name;
   m.scr = 'reg';
-  m.reg.name = getPlayerProfile().name;
+  m.reg.name = profName;
+  m.reg.defaultName = profName;
+  m.reg.isDefault = true;
   m.reg.btnIdx = 2;
   m.reg.keyIdx = -1;
   m.reg.kbOverride = null;
@@ -423,9 +443,17 @@ export function menuInput(a) {
     if (a === 'right') { r.btnIdx = (r.btnIdx + 1) % 3; sfx('mnav'); return; }
     if (a === 'up' && L.showKb) { r.keyIdx = REG_KEYS.length - 1; sfx('mnav'); return; }
     if (a === 'ok') {
-      if (r.btnIdx === 0) { r.name = generateRandomPlayerName(); sfx('mnav', 1.3); }
-      else if (r.btnIdx === 1) { r.name = ''; sfx('mnav', 0.75); }
-      else confirmReg();
+      if (r.btnIdx === 0) {
+        const gen = generateRandomPlayerName();
+        r.name = gen;
+        r.defaultName = gen;
+        r.isDefault = true;
+        sfx('mnav', 1.3);
+      } else if (r.btnIdx === 1) {
+        r.name = '';
+        r.isDefault = false;
+        sfx('mnav', 0.75);
+      } else confirmReg();
     }
   }
 }
@@ -910,16 +938,20 @@ function drawRegScreen(ctx, W, H) {
   ctx.font = '500 13px "Segoe UI", system-ui, sans-serif';
   ctx.fillText(tr('regHint'), W * 0.5, L.hintY);
 
-  // Caixa de nome
+  // Caixa de nome (nome predefinido exibido em 50% de opacidade, substituído automaticamente ao digitar)
   const bx = L.box;
   ctx.fillStyle = 'rgba(7, 24, 43, 0.90)';
   ctx.strokeStyle = '#7fe4ff'; ctx.lineWidth = 2;
   ctx.fillRect(bx.x, bx.y, bx.w, bx.h);
   ctx.strokeRect(bx.x, bx.y, bx.w, bx.h);
   const blink = (m.t % 36) < 20 ? '_' : ' ';
+  ctx.save();
+  ctx.globalAlpha = r.isDefault ? 0.5 : 1.0;
   ctx.fillStyle = '#ffffff';
   ctx.font = '700 24px "Consolas", monospace';
-  ctx.fillText((r.name || '') + (r.name.length < 10 ? blink : ''), bx.x + bx.w * 0.5, bx.y + bx.h * 0.5 + 1);
+  const showName = r.name || (r.isDefault ? r.defaultName : '');
+  ctx.fillText(showName + (!r.isDefault && showName.length < 10 ? blink : ''), bx.x + bx.w * 0.5, bx.y + bx.h * 0.5 + 1);
+  ctx.restore();
 
   // Ícone clicável para ativar/ocultar teclado virtual
   const kt = L.kbToggle;

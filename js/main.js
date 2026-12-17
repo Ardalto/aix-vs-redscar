@@ -10,7 +10,8 @@ import { EventBus, EVENTS } from './core/EventBus.js';
 import { AU } from './core/AudioEngine.js';
 import { PokiAdapter } from './platform/PokiAdapter.js';
 import { setViewportCallbacks, initViewportListeners } from './core/ViewportManager.js';
-import { setConfigHooks, initConfigUI, applyLang, applyVol, applyTouch } from './core/ConfigManager.js';
+import { setConfigHooks, initConfigUI, applyLang, applyVol, applyTouch, cfgOpen, renderCfg } from './core/ConfigManager.js';
+import { setDevModeToggleCallback } from './core/DevModeManager.js';
 import { setSceneHooks, show, startKey, fight, toMenu } from './core/SceneManager.js';
 import { setInputHooks, initInputListeners, pollPad, clearInputs, GPA, rumble } from './core/InputManager.js';
 import { startGameLoop } from './core/GameLoop.js';
@@ -215,6 +216,10 @@ async function boot() {
   initViewportListeners();
   initConfigUI();
   initInputListeners();
+  setDevModeToggleCallback(() => {
+    if (cfgOpen()) renderCfg('ctl', false);
+    if (DEV_LAB_ENABLED) labShow();
+  });
   if (DEV_LAB_ENABLED) {
     setDevLabHooks({ showScene: show, toMenu });
     initDevLabUI();

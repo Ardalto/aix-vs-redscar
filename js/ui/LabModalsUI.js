@@ -15,7 +15,7 @@ import {
   PROG, PART_CATALOG, ELEMENTS, MAX_PART_LEVEL,
   upgradeAttribute, respecAttributes, applyAttributePreset,
   canCraftRecipe, craftWeapon, equipPart, fuseWeaponElement,
-  canCraftDecor, craftDecor,
+  canCraftDecor, craftDecor, syncActiveCharProg, getActiveCharId,
 } from '../systems/ProgressionSystem.js';
 import {
   ATTR_DEFS, ATTR_PRESETS, MAX_ATTR_LEVEL, getAttrUpgradeCost, formatAttrNumber,
@@ -194,7 +194,7 @@ function handleRespec() {
   const en = CFG.lang === 'en';
   const refund = respecAttributes();
   if (refund > 0) setFlash(en ? `REFUNDED +${formatAttrNumber(refund)} PTS` : `DEVOLVIDOS +${formatAttrNumber(refund)} PTS`, '#ffe066');
-  else setFlash(en ? 'ALL STATS ALREADY LV 1' : 'ATRIBUTOS JÁ ESTÃO NO NV 1', '#7fe8ff');
+  else setFlash(en ? 'ALREADY AT BASE STATS' : 'ATRIBUTOS JÁ ESTÃO NO BASE', '#7fe8ff');
 }
 
 function handleApplyPreset(presetId) {
@@ -421,8 +421,8 @@ export function drawLabModal() {
   g.fillStyle = 'rgba(2, 8, 18, 0.80)';
   g.fillRect(0, 0, W, H);
 
-  const bw = Math.min(426, W - 10);
-  const bh = 232;
+  const bw = Math.min(436, W - 10);
+  const bh = G.labModal === 'attributes_hub' ? 242 : 232;
   const bx = ((W - bw) / 2) | 0;
   const by = Math.max(4, ((Math.min(H, 288) - bh) / 2) | 0);
   modalRects = { box: { x: bx, y: by, w: bw, h: bh }, close: null, backBtn: null, rows: [], tabs: [], chips: [], extraBtn: null };
@@ -446,31 +446,37 @@ export function drawLabModal() {
   ptx('X', closeR.x + closeR.w / 2, closeR.y + 3, '#ffd0d8', 1);
 
   if (G.labModal === 'attributes_hub') {
-    ptx(en ? 'ATTRIBUTES HUB 2.0 (LV 1-50)' : 'CENTRAL DE ATRIBUTOS 2.0 (NV 1-50)', bx + 10, by + 7, '#58f09c', 1, 'left');
-    ptx(`${en ? 'PTS' : 'PONTOS'}: ${formatAttrNumber(PROG.attrPoints || 0)}`, bx + bw - 32, by + 7, '#ffe066', 1, 'right');
+    const charId = getActiveCharId();
+    syncActiveCharProg();
+    const charLabel = charId.toUpperCase();
+    ptx(
+      en ? `ATTRIBUTES [${charLabel} LV ${PROG.level}]` : `ATRIBUTOS [${charLabel} NV ${PROG.level}]`,
+      bx + 10, by + 7, '#58f09c', 1, 'left'
+    );
+    ptx(`${en ? 'PTS' : 'PONTOS'}: ${formatAttrNumber(PROG.attrPoints || 0)}`, bx + bw - 30, by + 7, '#ffe066', 1, 'right');
 
     // Faixa de Presets de Build (1 clique distribui pontos disponíveis)
-    const pY = by + 21;
+    const pY = by + 20;
     const pW = Math.floor((bw - 20 - 9) / ATTR_PRESETS.length);
     for (let i = 0; i < ATTR_PRESETS.length; i++) {
       const pr = ATTR_PRESETS[i];
       const px = bx + 10 + i * (pW + 3);
-      R('#0d2036', px, pY, pW, 13);
-      R(pr.color, px, pY + 12, pW, 1);
-      ptx(en ? pr.en : pr.pt, px + pW / 2, pY + 3, pr.color, 1);
-      modalRects.chips.push({ id: pr.id, x: px, y: pY, w: pW, h: 13 });
+      R('#0d2036', px, pY, pW, 12);
+      R(pr.color, px, pY + 11, pW, 1);
+      ptx(en ? pr.en : pr.pt, px + pW / 2, pY + 2, pr.color, 1);
+      modalRects.chips.push({ id: pr.id, x: px, y: pY, w: pW, h: 12 });
     }
 
     // Preview ao vivo Atual -> Próximo do atributo selecionado
     const selDef = ATTR_DEFS[selIdx] || ATTR_DEFS[0];
-    const deltaStr = getAttrDeltaPreview(PROG.attributes, selDef.id);
-    R('#0a1c30', bx + 10, by + 37, bw - 20, 14);
-    ptx(`${selDef.short}: ${deltaStr}`, bx + bw / 2, by + 41, selDef.color, 1);
+    const deltaStr = getAttrDeltaPreview(PROG.attributes, selDef.id, charId);
+    R('#0a1c30', bx + 10, by + 35, bw - 20, 13);
+    ptx(`${selDef.short}: ${deltaStr}`, bx + bw / 2, by + 38, selDef.color, 1);
 
-    const rowX = bx + 10, rowW = bw - 20, rowH = 26, gap = 3, y0 = by + 54;
+    const rowX = bx + 10, rowW = bw - 20, rowH = 23, gap = 2, y0 = by + 51;
     for (let i = 0; i < ATTR_DEFS.length; i++) {
       const def = ATTR_DEFS[i];
-      const lv = (PROG.attributes && PROG.attributes[def.id]) || 1;
+      const lv = Math.max(0, (PROG.attributes && PROG.attributes[def.id]) | 0);
       const cost = getAttrUpgradeCost(lv);
       const canBuy = cost !== null && (PROG.attrPoints || 0) >= cost;
       const ry = y0 + i * (rowH + gap);
@@ -483,33 +489,34 @@ export function drawLabModal() {
         R('#58f09c', rowX, ry + rowH - 1, rowW, 1);
       }
 
-      ptx(`${def.short} ${en ? def.nameEn : def.namePt}`, rowX + 10, ry + 4, def.color, 1, 'left');
-      ptx(en ? def.descEn : def.descPt, rowX + 10, ry + 15, '#8cb4d4', 1, 'left');
+      ptx(`${def.short} ${en ? def.nameEn : def.namePt}`, rowX + 9, ry + 3, def.color, 1, 'left');
+      ptx(en ? def.descEn : def.descPt, rowX + 9, ry + 13, '#8cb4d4', 1, 'left');
 
-      const barX = rowX + rowW - 142, barY = ry + 15, barW = 70, barH = 5;
+      const barX = rowX + rowW - 140, barY = ry + 13, barW = 68, barH = 5;
       R('#07101c', barX, barY, barW, barH);
       const fw = Math.round(((lv / MAX_ATTR_LEVEL) * (barW - 2)));
       if (fw > 0) R(def.color, barX + 1, barY + 1, fw, barH - 2);
-      ptx(`NV ${lv}/${MAX_ATTR_LEVEL}`, barX + barW / 2, ry + 4, '#ffffff', 1);
+      ptx(`NV ${lv}/${MAX_ATTR_LEVEL}`, barX + barW / 2, ry + 3, '#ffffff', 1);
 
       const tag = cost === null ? 'MAX' : `+1 (${formatAttrNumber(cost)})`;
-      R(canBuy ? '#134a36' : '#1b2434', rowX + rowW - 66, ry + 5, 60, 15);
-      ptx(tag, rowX + rowW - 36, ry + 9, canBuy ? '#58f09c' : '#8598ad', 1);
+      R(canBuy ? '#134a36' : '#1b2434', rowX + rowW - 66, ry + 4, 60, 14);
+      ptx(tag, rowX + rowW - 36, ry + 8, canBuy ? '#58f09c' : '#8598ad', 1);
 
       modalRects.rows.push({ idx: i, x: rowX, y: ry, w: rowW, h: rowH });
     }
 
-    const rb = { x: bx + 10, y: by + bh - 29, w: 94, h: 13 };
+    const rb = { x: bx + 10, y: by + bh - 27, w: 92, h: 13 };
     modalRects.extraBtn = rb;
     R('#241830', rb.x, rb.y, rb.w, rb.h);
     R('#e879f9', rb.x, rb.y, rb.w, 1);
     R('#e879f9', rb.x, rb.y + rb.h - 1, rb.w, 1);
     ptx(en ? 'RESPEC [R]' : 'RESETAR [R]', rb.x + rb.w / 2, rb.y + 3, '#f5c2ff', 1);
 
-    const b = computeAttributeBonuses(PROG.attributes);
+    const b = computeAttributeBonuses(PROG.attributes, charId);
+    const coreTxt = b.bossGearActive ? `EN+${Math.round(b.bossGearBonusPct * 100)}%` : 'EN:OFF';
     ptx(
-      `ATQ+${Math.round(b.atkPct * 100)}% VEL+${Math.round(b.spdPct * 100)}% CRIT ${Math.round(b.critChance * 100)}%`,
-      bx + bw - 12, by + bh - 26, '#9eeeff', 1, 'right'
+      `HP:${32 + b.maxHpBonus} ATQ+${Math.round(b.atkPct * 100)}% VEL+${Math.round(b.spdPct * 100)}% ${coreTxt}`,
+      bx + bw - 10, by + bh - 24, '#9eeeff', 1, 'right'
     );
   } else if (G.labModal === 'weapon_forge') {
     ptx(en ? 'WEAPON FORGE 2.0' : 'FORJA DE ARMAS 2.0', bx + 10, by + 7, '#ff8a3d', 1, 'left');

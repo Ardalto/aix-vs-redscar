@@ -470,12 +470,13 @@ export function drawUpgradeShop() {
   R('#e06a6a', closeX, closeY + closeH - 1, closeW, 1);
   ptx(en ? 'EXIT' : 'SAIR', closeX + closeW / 2, closeY + 3, '#ffd4d4', 1);
 
-  // Faixa de status do jogador (Nome + NV + Sinergia de Set + Peças)
+  // Faixa de status do jogador (Personagem + NV + Sinergia de Set + Peças)
   const prof = getPlayerProfile();
+  const charTag = G.CUR ? G.CUR.nome.toUpperCase() : 'AIX';
   const syn = getArmorSetSynergy();
   const synCol = (ELEMENTS[syn.element] && ELEMENTS[syn.element].color) || '#7fe8ff';
   R('#0d2238', bx + 6, by + 22, bw - 12, 16);
-  ptx(`${prof.name.slice(0, 8)} ${en ? 'LV' : 'NV'}${PROG.level}  •  ${en ? syn.labelEn : syn.labelPt}`, bx + 10, by + 26, syn.bonusPct > 0 ? synCol : '#8be6ff', 1, 'left');
+  ptx(`${charTag} ${en ? 'LV' : 'NV'}${PROG.level} (${prof.name.slice(0, 6)}) • ${en ? syn.labelEn : syn.labelPt}`, bx + 10, by + 26, syn.bonusPct > 0 ? synCol : '#8be6ff', 1, 'left');
   const pTxt = `${PROG.scrap}`;
   const pW = Math.ceil(ptw(pTxt, 1));
   drawGearIcon((bx + bw - 11 - pW - 10) | 0, by + 26);
@@ -532,7 +533,10 @@ export function drawUpgradeShop() {
       const elem = (eq && ELEMENTS[eq.element]) || ELEMENTS.neutral;
       const slotLbl = en ? sl.shortEn : sl.shortPt;
       const partName = eq ? (en ? eq.en : eq.pt) : '---';
-      const partDesc = eq ? (en ? eq.descEn : eq.descPt) : '';
+      const bossLocked = !!(eq && eq.bossId && !mods.bossGearActive);
+      const partDesc = bossLocked
+        ? (en ? 'SEALED — ACTIVATE CORE (EN) LV1+' : 'SELADO — ATIVE NÚCLEO (EN) NV1+')
+        : (eq ? (en ? eq.descEn : eq.descPt) : '');
 
       // Slot + Nome + Badge + Contagem
       ptx((sel ? '>' : ' ') + `${slotLbl}:${partName}`, rx + 4, ry + 3, sel ? '#ffffff' : '#c6e2f7', 1, 'left');

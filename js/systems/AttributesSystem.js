@@ -1,57 +1,68 @@
 /**
- * AttributesSystem — Atributos FOR, AGI, INT, DEX, LUK (UPD-12).
- * Implementa exatamente a curva de custos normalizada Nv 1..50 aprovada na Base de Dados
- * (série contínua 1 / 1.5 / 2 / 3 / 4.5 / 7 em potências de 10: Nv 1-4 [1..4],
- * Nv 5-12 [5..90], Nv 13 = 135, Nv 14-41 [200..7M], Nv 42-47 [10M..70M], Nv 48-50 [100M..200M]).
+ * AttributesSystem — 6 Atributos oficiais (INTEGRIDADE, POTÊNCIA, BLINDAGEM, PROPULSÃO, PROCESSAMENTO, NÚCLEO).
+ * - INT foi removido.
+ * - Cada personagem (AIX e AIZ) possui seus próprios atributos iniciais e progressão independente:
+ *   • AIX: POTÊNCIA (PWR) 3, PROPULSÃO (SPD) 1, INTEGRIDADE (VIT) 1, demais 0.
+ *   • AIZ: PROPULSÃO (SPD) 3, POTÊNCIA (PWR) 1, INTEGRIDADE (VIT) 1, demais 0.
+ * - NÚCLEO (EN) ativa (Nv >= 1) e amplifica armas e armaduras obtidas dos chefes.
  */
 
 export const MAX_ATTR_LEVEL = 50;
 
 export const ATTR_DEFS = Object.freeze([
   {
-    id: 'FOR',
-    namePt: 'FORÇA',
-    nameEn: 'STRENGTH',
-    short: 'FOR',
-    color: '#ff6b57',
+    id: 'VIT',
+    namePt: 'INTEGRIDADE (HP)',
+    nameEn: 'INTEGRITY (HP)',
+    short: 'VIT',
+    color: '#ff5c77',
+    descPt: 'AUMENTA HP MÁXIMO E RESISTÊNCIA VITAL',
+    descEn: 'INCREASES MAX HP & VITALITY',
+  },
+  {
+    id: 'PWR',
+    namePt: 'POTÊNCIA (FOR)',
+    nameEn: 'POWER (STR)',
+    short: 'PWR',
+    color: '#ff8a3d',
     descPt: 'DANO FÍSICO E IMPACTO DE CARGA',
     descEn: 'PHYSICAL & CHARGE DAMAGE',
   },
   {
-    id: 'AGI',
-    namePt: 'AGILIDADE',
-    nameEn: 'AGILITY',
-    short: 'AGI',
+    id: 'DEF',
+    namePt: 'BLINDAGEM (DEF)',
+    nameEn: 'ARMOR (DEF)',
+    short: 'DEF',
+    color: '#60a5fa',
+    descPt: 'REDUZ DANO SOFRIDO E AMPLIA INVUL',
+    descEn: 'DAMAGE REDUCTION & INVUL FRAMES',
+  },
+  {
+    id: 'SPD',
+    namePt: 'PROPULSÃO (AGI)',
+    nameEn: 'PROPULSION (AGI)',
+    short: 'SPD',
     color: '#58f09c',
-    descPt: 'VELOCIDADE DE CORRIDA E DASH',
-    descEn: 'RUN & DASH VELOCITY',
-  },
-  {
-    id: 'INT',
-    namePt: 'INTELIGÊNCIA',
-    nameEn: 'INTELLIGENCE',
-    short: 'INT',
-    color: '#52dcff',
-    descPt: 'CARGA RÁPIDA E DANO ELEMENTAL',
-    descEn: 'FAST CHARGE & ELEMENTAL DMG',
-  },
-  {
-    id: 'DEX',
-    namePt: 'DESTREZA',
-    nameEn: 'DEXTERITY',
-    short: 'DEX',
-    color: '#ffe066',
-    descPt: 'CRÍTICO TÉCNICO E PERFECT RELEASE',
-    descEn: 'TECH CRIT & PERFECT RELEASE',
+    descPt: 'MOBILIDADE, CORRIDA E DASH VELOZ',
+    descEn: 'MOBILITY, RUN & DASH VELOCITY',
   },
   {
     id: 'LUK',
-    namePt: 'SORTE',
-    nameEn: 'LUCK',
+    namePt: 'PROCESSAMENTO (LUK)',
+    nameEn: 'PROCESSING (LUK)',
     short: 'LUK',
+    color: '#ffe066',
+    descPt: 'CRÍTICO, PERFECT RELEASE E DROP RARO',
+    descEn: 'CRIT, PERFECT RELEASE & RARE DROP',
+  },
+  {
+    id: 'EN',
+    namePt: 'NÚCLEO (EN)',
+    nameEn: 'CORE (EN)',
+    short: 'EN',
     color: '#e879f9',
-    descPt: 'DANO CRÍTICO, DROP RARO E PEÇAS',
-    descEn: 'CRIT MULT, RARE DROP & SCRAP',
+    descPt: 'ATIVA E MELHORA ARMAS/ARMADURAS DE BOSS',
+    descEn: 'ACTIVATES & BOOSTS BOSS WEAPONS/ARMOR',
   },
 ]);
 
@@ -111,38 +122,58 @@ export const ATTR_COST_CURVE = Object.freeze({
   50: 200000000,
 });
 
-export function makeDefaultAttributes() {
-  return { FOR: 1, AGI: 1, INT: 1, DEX: 1, LUK: 1 };
+/**
+ * Atributos iniciais exclusivos de cada personagem:
+ * - AIZ: 3 em PROPULSÃO (SPD), 1 em POTÊNCIA (PWR), 1 em INTEGRIDADE (VIT), resto 0
+ * - AIX: 3 em POTÊNCIA (PWR), 1 em PROPULSÃO (SPD), 1 em INTEGRIDADE (VIT), resto 0
+ */
+export function makeStarterAttributesForChar(charId = 'aix') {
+  if (charId === 'aiz') {
+    return { VIT: 1, PWR: 1, DEF: 0, SPD: 3, LUK: 0, EN: 0 };
+  }
+  return { VIT: 1, PWR: 3, DEF: 0, SPD: 1, LUK: 0, EN: 0 };
 }
 
-export function normalizeAttributes(raw) {
-  const out = makeDefaultAttributes();
-  if (!raw || typeof raw !== 'object') return out;
+export function makeDefaultAttributes(charId = 'aix') {
+  return makeStarterAttributesForChar(charId);
+}
+
+export function normalizeAttributes(raw, charId = 'aix') {
+  const base = makeStarterAttributesForChar(charId);
+  if (!raw || typeof raw !== 'object') return base;
+  // Se vier do formato antigo (FOR/AGI/INT/DEX), reinicia no novo perfil limpo do personagem
+  const hasNewKeys =
+    raw.VIT != null && raw.PWR != null && raw.DEF != null &&
+    raw.SPD != null && raw.EN != null && raw.FOR == null && raw.INT == null;
+  if (!hasNewKeys) return base;
+  const out = { ...base };
   for (const def of ATTR_DEFS) {
     const v = Number(raw[def.id]);
-    out[def.id] = Number.isFinite(v) ? Math.max(1, Math.min(MAX_ATTR_LEVEL, v | 0)) : 1;
+    const minLv = base[def.id] || 0;
+    out[def.id] = Number.isFinite(v) ? Math.max(minLv, Math.min(MAX_ATTR_LEVEL, v | 0)) : minLv;
   }
   return out;
 }
 
 /**
  * Custo para subir o atributo do nível atual `currentLv` para `currentLv + 1`.
- * Retorna null se já estiver no nível máximo (50).
+ * Aceita `currentLv = 0` (0 -> 1 custa 1 ponto). Retorna null se já estiver no nível máximo (50).
  */
 export function getAttrUpgradeCost(currentLv) {
-  const lv = Math.max(1, currentLv | 0);
+  const lv = Math.max(0, currentLv | 0);
   if (lv >= MAX_ATTR_LEVEL) return null;
   const target = lv + 1;
   return ATTR_COST_CURVE[target] || 200000000;
 }
 
 /**
- * Soma total de pontos gastos para levar um atributo do nível 1 até `level` (para Respec 100%).
+ * Soma total de pontos gastos para levar um atributo do nível base do personagem até `level` (para Respec 100%).
  */
-export function getTotalSpentForLevel(level) {
+export function getTotalSpentForLevel(level, baseLevel = 0) {
   let sum = 0;
-  const cap = Math.max(1, Math.min(MAX_ATTR_LEVEL, level | 0));
-  for (let lv = 2; lv <= cap; lv++) {
+  const start = Math.max(0, baseLevel | 0);
+  const cap = Math.max(start, Math.min(MAX_ATTR_LEVEL, level | 0));
+  for (let lv = start + 1; lv <= cap; lv++) {
     sum += ATTR_COST_CURVE[lv] || 0;
   }
   return sum;
@@ -175,53 +206,67 @@ export function formatAttrNumber(n) {
 }
 
 export const ATTR_PRESETS = Object.freeze([
-  { id: 'warrior',   pt: 'GUERREIRO',   en: 'WARRIOR',   color: '#ff6b57', order: ['FOR', 'DEX', 'FOR', 'LUK', 'AGI'] },
-  { id: 'speedster', pt: 'VELOCISTA',   en: 'SPEEDSTER', color: '#58f09c', order: ['AGI', 'DEX', 'AGI', 'FOR', 'LUK'] },
-  { id: 'elemental', pt: 'ELEMENTAL',   en: 'ELEMENTAL', color: '#52dcff', order: ['INT', 'LUK', 'INT', 'DEX', 'FOR'] },
-  { id: 'balanced',  pt: 'EQUILIBRADO', en: 'BALANCED',  color: '#ffe066', order: ['FOR', 'AGI', 'INT', 'DEX', 'LUK'] },
+  { id: 'striker',   pt: 'POTÊNCIA',    en: 'STRIKER',   color: '#ff8a3d', order: ['PWR', 'LUK', 'PWR', 'VIT', 'EN'] },
+  { id: 'speedster', pt: 'PROPULSÃO',   en: 'SPEEDSTER', color: '#58f09c', order: ['SPD', 'LUK', 'SPD', 'PWR', 'VIT'] },
+  { id: 'tank',      pt: 'BLINDADO',    en: 'TANK',      color: '#60a5fa', order: ['VIT', 'DEF', 'VIT', 'DEF', 'PWR'] },
+  { id: 'core',      pt: 'NÚCLEO BOSS', en: 'BOSS CORE', color: '#e879f9', order: ['EN', 'PWR', 'EN', 'DEF', 'LUK'] },
 ]);
 
 /**
  * Calcula preview legível do ganho real ao subir 1 nível em `attrId` ("ATUAL -> PRÓXIMO").
  */
-export function getAttrDeltaPreview(attrs, attrId) {
-  const curA = normalizeAttributes(attrs);
-  const curLv = curA[attrId] || 1;
+export function getAttrDeltaPreview(attrs, attrId, charId = 'aix') {
+  const curA = normalizeAttributes(attrs, charId);
+  const curLv = Math.max(0, curA[attrId] | 0);
   if (curLv >= MAX_ATTR_LEVEL) return 'NÍVEL MÁXIMO (50)';
   const nextA = { ...curA, [attrId]: curLv + 1 };
-  const b0 = computeAttributeBonuses(curA);
-  const b1 = computeAttributeBonuses(nextA);
-  if (attrId === 'FOR') return `ATQ +${Math.round(b0.atkPct * 100)}% → +${Math.round(b1.atkPct * 100)}%`;
-  if (attrId === 'AGI') return `VEL +${Math.round(b0.spdPct * 100)}% → +${Math.round(b1.spdPct * 100)}%`;
-  if (attrId === 'INT') return `CARGA -${Math.round(b0.chargePct * 100)}% → -${Math.round(b1.chargePct * 100)}% | ELEM +${Math.round(b1.elemBonusPct * 100)}%`;
-  if (attrId === 'DEX') return `CRIT ${Math.round(b0.critChance * 100)}% → ${Math.round(b1.critChance * 100)}% | PERF +${b1.perfectWindowBonus}f`;
-  return `CRIT x${b0.critMult.toFixed(2)} → x${b1.critMult.toFixed(2)} | DROP +${Math.round(b1.dropLuckBonus * 100)}%`;
+  const b0 = computeAttributeBonuses(curA, charId);
+  const b1 = computeAttributeBonuses(nextA, charId);
+  if (attrId === 'VIT') return `HP MÁX ${32 + b0.maxHpBonus} → ${32 + b1.maxHpBonus}`;
+  if (attrId === 'PWR') return `ATQ +${Math.round(b0.atkPct * 100)}% → +${Math.round(b1.atkPct * 100)}%`;
+  if (attrId === 'DEF') return `DEF -${Math.round(b0.defPct * 100)}% → -${Math.round(b1.defPct * 100)}% | INVUL +${b1.invBonusFrames}f`;
+  if (attrId === 'SPD') return `VEL +${Math.round(b0.spdPct * 100)}% → +${Math.round(b1.spdPct * 100)}%`;
+  if (attrId === 'LUK') return `CRIT ${Math.round(b0.critChance * 100)}% → ${Math.round(b1.critChance * 100)}% | x${b1.critMult.toFixed(2)} | DROP +${Math.round(b1.dropLuckBonus * 100)}%`;
+  if (curLv === 0) return `ATIVA ARMAS/ARMADURAS DE BOSS (+${Math.round(b1.bossGearBonusPct * 100)}%)`;
+  return `GEAR BOSS +${Math.round(b0.bossGearBonusPct * 100)}% → +${Math.round(b1.bossGearBonusPct * 100)}%`;
 }
 
 /**
  * Converte níveis de atributos em bônus reais e equilibrados de combate (com retorno decrescente
- * suave para preservar desafio competitivo do Nv 1 ao 50).
+ * suave para preservar desafio competitivo do Nv 0 ao 50).
  */
-export function computeAttributeBonuses(attrs) {
-  const a = normalizeAttributes(attrs);
-  const f = a.FOR - 1;
-  const g = a.AGI - 1;
-  const i = a.INT - 1;
-  const d = a.DEX - 1;
-  const l = a.LUK - 1;
+export function computeAttributeBonuses(attrs, charId = 'aix') {
+  const a = normalizeAttributes(attrs, charId);
+  const vit = Math.max(0, a.VIT);
+  const pwr = Math.max(0, a.PWR);
+  const def = Math.max(0, a.DEF);
+  const spd = Math.max(0, a.SPD);
+  const luk = Math.max(0, a.LUK);
+  const en  = Math.max(0, a.EN);
 
   // Curva suave: forte impacto inicial, controlada no endgame (Nv 50)
   const smooth = (x, linear, maxCap) => Math.min(maxCap, linear * x / (1 + x * 0.055));
 
+  const maxHpBonus = Math.min(48, Math.max(0, (vit - 1) * 2)); // VIT 1 = 32 HP base; até 80 HP
+  const bossGearActive = en >= 1;
+  const bossGearBonusPct = bossGearActive
+    ? Number((0.15 + smooth(en - 1, 0.075, 1.05)).toFixed(4)) // Nv 1 ativa (+15%), escala até +120%
+    : 0;
+
   return {
-    atkPct: Number(smooth(f, 0.025, 0.55).toFixed(4)),            // até +55% dano
-    spdPct: Number(smooth(g, 0.016, 0.34).toFixed(4)),            // até +34% corrida/dash
-    chargePct: Number(smooth(i, 0.018, 0.35).toFixed(4)),         // até -35% tempo de carga
-    elemBonusPct: Number(smooth(i, 0.015, 0.30).toFixed(4)),      // até +30% bônus elemental
-    critChance: Number((0.04 + smooth(d, 0.014, 0.36)).toFixed(4)), // 4% base -> até 40%
-    perfectWindowBonus: Math.min(12, Math.floor(d * 0.5)),        // até +12 frames na janela Perfect Release
-    critMult: Number((1.35 + smooth(l, 0.018, 0.45)).toFixed(3)), // 1.35x -> até 1.80x
-    dropLuckBonus: Number(smooth(l, 0.015, 0.25).toFixed(4)),     // até +25% chance de drop inédito
-    scrapLuckPct: Number(smooth(l, 0.02, 0.45).toFixed(4)),       // até +45% peças/materiais bônus
+    maxHpBonus,
+    atkPct: Number(smooth(pwr, 0.026, 0.58).toFixed(4)),             // até +58% dano
+    defPct: Number(smooth(def, 0.018, 0.36).toFixed(4)),             // até -36% dano sofrido
+    invBonusFrames: Math.min(24, Math.floor(def * 1.1)),             // até +24 frames de invul
+    spdPct: Number(smooth(spd, 0.018, 0.36).toFixed(4)),             // até +36% corrida/dash
+    chargePct: Number(smooth(en, 0.012, 0.25).toFixed(4)),           // Núcleo ajuda ligeiramente a carga
+    elemBonusPct: Number(smooth(en, 0.016, 0.35).toFixed(4)),        // Núcleo potencializa dano elemental
+    critChance: Number((0.04 + smooth(luk, 0.015, 0.38)).toFixed(4)),// 4% base -> até 42%
+    perfectWindowBonus: Math.min(12, Math.floor(luk * 0.5)),         // até +12 frames Perfect Release
+    critMult: Number((1.35 + smooth(luk, 0.018, 0.45)).toFixed(3)),  // 1.35x -> até 1.80x
+    dropLuckBonus: Number(smooth(luk, 0.015, 0.25).toFixed(4)),      // até +25% chance de drop inédito
+    scrapLuckPct: Number(smooth(luk, 0.02, 0.45).toFixed(4)),        // até +45% peças/materiais bônus
+    bossGearActive,
+    bossGearBonusPct,
   };
 }

@@ -11,7 +11,7 @@ import { AU, sfx } from '../core/AudioEngine.js';
 import { ptx } from '../core/PixelFont.js';
 import { rumble } from '../core/InputManager.js';
 import { EventBus, EVENTS } from '../core/EventBus.js';
-import { getPlayerModifiers, recordPlayerAction } from '../systems/ProgressionSystem.js';
+import { getPlayerModifiers, getPlayerMaxHp, recordPlayerAction } from '../systems/ProgressionSystem.js';
 import { getLaneZ, LANE_DEFS } from '../core/RushStage3D.js';
 
 let _onStartDeath = null;
@@ -80,16 +80,30 @@ export function sprO(f, x, y, fl, im) {
   spr(f, x, y, fl, img);
 }
 
-// ---------- partículas visuais (G.parts) ----------
+// ---------- partículas visuais (G.parts com teto adaptativo anti-queda de FPS) ----------
 export function P(x, y, vx, vy, l, r, c, gr, ring, z) {
+  const maxParts = G.lowPerf ? 64 : 128;
   const pz = z != null ? z : (G.p && G.p.z != null ? G.p.z : LANE_DEFS[0].z);
+  if (G.parts.length >= maxParts) {
+    // Reutiliza o slot mais antigo em vez de alocar sem limite
+    const q = G.parts.shift();
+    q.x = x; q.y = y; q.vx = vx; q.vy = vy;
+    q.l = l; q.m = l; q.r = r; q.c = c; q.gr = gr || 0; q.ring = ring; q.z = pz;
+    G.parts.push(q);
+    return;
+  }
   G.parts.push({ x, y, vx, vy, l, m: l, r, c, gr: gr || 0, ring, z: pz });
 }
 
-export const dust = (x, y, z) => P(x, y, rr(-0.4, 0.4), rr(-0.5, -0.1), 16, rr(2, 3.5), '#d8deea', 0, 0, z);
+export const dust = (x, y, z) => {
+  if (G.lowPerf && G.parts.length > 48) return;
+  P(x, y, rr(-0.4, 0.4), rr(-0.5, -0.1), 16, rr(2, 3.5), '#d8deea', 0, 0, z);
+};
 
 export function boom(x, y, c, n, z) {
-  for (let i = 0; i < (n || 8); i++) {
+  const baseN = n || 8;
+  const count = G.lowPerf ? Math.max(3, Math.ceil(baseN * 0.55)) : baseN;
+  for (let i = 0; i < count; i++) {
     const a = rr(0, 6.28);
     const s = rr(0.5, 2.5);
     P(x, y, Math.cos(a) * s, Math.sin(a) * s, rr(14, 26), rr(2, 4), i % 2 ? c : '#fff', 0, 0, z);
@@ -152,7 +166,8 @@ export function hurtP(d, fx, force) {
   EventBus.emit(EVENTS.PLAYER_HIT, { damage: d, hp: Math.max(0, p.hp) });
   if (p.hp <= 0) {
     if (G.lab) {
-      p.hp = 32; p.dh = 32;
+      const mhp = getPlayerMaxHp();
+      p.hp = mhp; p.dh = mhp;
     } else {
       p.hp = 0; p.dh = 0;
       if (_onStartDeath) _onStartDeath('p');
@@ -389,7 +404,8 @@ export function updP() {
     }
   } else {
     if (p.hurt) p.kx *= 0.97;
-    p.vx = p.hurt ? p.kx || 0 : 0;
+    const doorWalk = !!(G.rin || G.hallEntryWalk || (ph == 'hall' && G.hallBossSeq && G.hallBossSeq.mode == 'enter') || (ph == 'tutorial' && G.tut && G.tut.exiting));
+    if (!doorWalk) p.vx = p.hurt ? p.kx || 0 : 0;
     p.charge = 0;
     p.jbuf = 0;
   }
@@ -402,15 +418,18 @@ export function updP() {
     if (T % 8 == 0) sfx('wslide');
   }
 
-  p.x = ph == 'corr' || ph == 'open' || ph == 'lab_room' || ph == 'player_room'
-    ? Math.max(G.rin ? -14 : LB_LEFT + PLAYER_HALF_W, Math.min(LB_RIGHT - PLAYER_HALF_W, p.x + p.vx))
-    : ph == 'tutorial'
-      ? Math.max(tutMinX, Math.min(G.tut && G.tut.exiting ? W + 32 : tutMaxX, p.x + p.vx))
-      : ph == 'hall'
-        ? Math.max(G.hallEntryWalk ? LB_LEFT + PLAYER_HALF_W : W + PLAYER_HALF_W, Math.min(G.hallBossSeq.mode == 'enter' ? 2 * W + 48 : 2 * W - PLAYER_HALF_W, p.x + p.vx))
-        : ph == 'boss'
-          ? Math.max(bossMinX, Math.min(bossMaxX, p.x + p.vx))
-          : Math.max(PLAYER_HALF_W, Math.min(ph == 'trans' ? W + 144 : W - PLAYER_HALF_W, p.x + p.vx));
+  const doorWalk = !!(G.rin || G.hallEntryWalk || (ph == 'hall' && G.hallBossSeq && G.hallBossSeq.mode == 'enter') || (ph == 'tutorial' && G.tut && G.tut.exiting));
+  if (!doorWalk) {
+    p.x = ph == 'corr' || ph == 'open' || ph == 'lab_room' || ph == 'player_room'
+      ? Math.max(G.rin ? -14 : LB_LEFT + PLAYER_HALF_W, Math.min(LB_RIGHT - PLAYER_HALF_W, p.x + p.vx))
+      : ph == 'tutorial'
+        ? Math.max(tutMinX, Math.min(G.tut && G.tut.exiting ? W + 32 : tutMaxX, p.x + p.vx))
+        : ph == 'hall'
+          ? Math.max(G.hallEntryWalk ? LB_LEFT + PLAYER_HALF_W : W + PLAYER_HALF_W, Math.min(G.hallBossSeq.mode == 'enter' ? 2 * W + 48 : 2 * W - PLAYER_HALF_W, p.x + p.vx))
+          : ph == 'boss'
+            ? Math.max(bossMinX, Math.min(bossMaxX, p.x + p.vx))
+            : Math.max(PLAYER_HALF_W, Math.min(ph == 'trans' ? W + 144 : W - PLAYER_HALF_W, p.x + p.vx));
+  }
 
   p.y += p.vy;
   if (ph == 'hall' && (G.hallEntryWalk || G.hallBossSeq.mode == 'enter')) {
@@ -452,8 +471,8 @@ export function updP() {
     }
   }
 
-  if (p.on && p.vx && !p.dash) { p.wt += 0.3; p.ra++; }
-  else if (ph != 'trans' && !G.rin && !G.hallEntryWalk && !(ph == 'hall' && G.hallBossSeq.mode == 'enter') && !(ph == 'tutorial' && G.tut && G.tut.exiting)) p.ra = 0;
+  if (p.on && p.vx && !p.dash && !doorWalk) { p.wt += 0.3; p.ra++; }
+  else if (ph != 'trans' && !doorWalk) p.ra = 0;
   p.ia = p.on && !p.vx && !p.dash && !(p.sh > 0) ? p.ia + 1 : 0;
 
   if (p.charge > CHARGE_TAP_FRAMES && T % 2 == 0) {

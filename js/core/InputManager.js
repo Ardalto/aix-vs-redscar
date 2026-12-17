@@ -11,6 +11,19 @@ import { initInputMode, setInputMode } from './InputHints.js';
 import { PokiAdapter } from '../platform/PokiAdapter.js';
 import { toggleRushCalibDrawer } from './RushStage3D.js';
 import {
+  pushDevCodeToken,
+  mapKeyCodeToDevToken,
+  pollGamepadDevCode,
+} from './DevModeManager.js';
+import {
+  isConfirmMenuOpen,
+  confirmMenuKey,
+  confirmMenuPad,
+  requestReturnToMenu,
+  closeMobileDrawer,
+  initConfirmMenuUI,
+} from './SceneManager.js';
+import {
   initGamepadListeners,
   onGamepadListChanged,
   getActiveGamepad,
@@ -117,6 +130,15 @@ export function pollPad() {
   const dirs = readPadDirections(gp, CFG.gdz, CFG.gp);
   const PG = G.PG;
 
+  // Monitora o código secreto do Modo Desenvolvedor em qualquer tela via Joystick
+  pollGamepadDevCode(gp, B, dirs);
+
+  if (isConfirmMenuOpen()) {
+    setInputMode('gp', gp);
+    confirmMenuPad(gp, B, dirs);
+    return;
+  }
+
   if (cfgOpen()) {
     const bb = B(1) || A('O');
     if (bb && !PG.cb) {
@@ -209,6 +231,7 @@ export function pollPad() {
   if (bk && !PG.bk) {
     act = 1;
     if (G.scene == 'play' && G.ph == 'tutorial') _hooks.skipTutorial();
+    else if (G.scene == 'play') requestReturnToMenu();
     else _hooks.toMenu();
   }
   if (ab && !PG.ab && (G.scene != 'play' || G.over > 90)) _hooks.startKey();
@@ -243,6 +266,14 @@ export function initInputListeners() {
   addEventListener('keydown', (e) => {
     setInputMode('kb');
     if (PokiAdapter.inBreak) return;
+    if (!e.repeat && !captureState.capK && !(G.scene === 'title' && G.MS && G.MS.scr === 'reg')) {
+      const devTok = mapKeyCodeToDevToken(e.code);
+      if (devTok) pushDevCodeToken(devTok);
+    }
+    if (isConfirmMenuOpen()) {
+      confirmMenuKey(e);
+      return;
+    }
     if (captureState.capK) {
       e.preventDefault();
       if (!e.repeat) captureState.capK(e.code);
@@ -346,7 +377,7 @@ export function initInputListeners() {
     if (sp == 'M') AU.mute();
     if (sp == 'P' && !e.repeat) _hooks.startKey();
     if (sp == 'T' && G.scene == 'play') _hooks.resetGameplay();
-    if (sp == 'O' && G.scene == 'play') _hooks.toMenu();
+    if (sp == 'O' && G.scene == 'play' && !e.repeat) requestReturnToMenu();
     if (e.code == 'Enter' && sp != 'P' && G.scene != 'play' && !e.repeat) _hooks.startKey();
   });
 
@@ -368,6 +399,10 @@ export function initInputListeners() {
       G.K[b._k] = 1;
       b.classList.add('on');
       b.setPointerCapture(e.pointerId);
+      // Código secreto do Modo Desenvolvedor via Touchscreen (Bola=#fB, Quadrado=#fL, Triângulo=#fT)
+      if (b.id === 'fB') pushDevCodeToken('CIRCLE');
+      else if (b.id === 'fL') pushDevCodeToken('SQUARE');
+      else if (b.id === 'fT') pushDevCodeToken('TRIANGLE');
     };
     b.onpointerup = b.onpointercancel = up;
   });
@@ -413,16 +448,40 @@ export function initInputListeners() {
     }
   };
 
+  initConfirmMenuUI();
+
   if ($$('sta')) $$('sta').onclick = () => _hooks.startKey();
-  if ($$('sel')) $$('sel').onclick = () => _hooks.toMenu();
+  if ($$('sel')) $$('sel').onclick = () => requestReturnToMenu();
   if ($$('rst')) $$('rst').onclick = () => { if (G.scene == 'play') { _hooks.resetGameplay(); G.paused = false; } };
   if ($$('max')) $$('max').onclick = () => toggleOrient();
 
-  // Virtual stick
+  // Menu mobile (3 barrinhas no topo direito: START, SELECT com confirmação, GIRAR, REINICIAR)
+  const mobBtn = $$('mob-menu-btn');
+  const mobDrw = $$('mob-menu-drawer');
+  if (mobBtn && mobDrw) {
+    mobBtn.onclick = (e) => {
+      e.stopPropagation();
+      const willOpen = !mobDrw.classList.contains('open');
+      mobBtn.classList.toggle('open', willOpen);
+      mobBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      mobDrw.classList.toggle('open', willOpen);
+      mobDrw.setAttribute('aria-hidden', willOpen ? 'false' : 'true');
+    };
+  }
+  if ($$('mob-sta')) $$('mob-sta').onclick = () => { closeMobileDrawer(); _hooks.startKey(); };
+  if ($$('mob-sel')) $$('mob-sel').onclick = () => { closeMobileDrawer(); requestReturnToMenu(); };
+  if ($$('mob-max')) $$('mob-max').onclick = () => { closeMobileDrawer(); toggleOrient(); };
+  if ($$('mob-rst')) $$('mob-rst').onclick = () => {
+    closeMobileDrawer();
+    if (G.scene == 'play') { _hooks.resetGameplay(); G.paused = false; }
+  };
+
+  // Virtual stick (inclui detecção de ↑/↓ para o código secreto no touch)
   const st = $$('stick');
   const kn = $$('knob');
   if (st && kn) {
     let sd = 0;
+    let prevVert = 0;
     const mv = (e) => {
       const r = st.getBoundingClientRect();
       let dx = e.clientX - (r.left + r.width / 2);
@@ -435,9 +494,21 @@ export function initInputListeners() {
       kn.style.transform = 'translate(' + dx * k + 'px,' + dy * k + 'px)';
       G.K.L = dx < -r.width * CFG.tc.dz ? 1 : 0;
       G.K.R = dx > r.width * CFG.tc.dz ? 1 : 0;
+      const curVert = dy < -r.height * 0.28 ? -1 : dy > r.height * 0.28 ? 1 : 0;
+      if (curVert !== prevVert) {
+        if (curVert === -1) pushDevCodeToken('U');
+        else if (curVert === 1) pushDevCodeToken('D');
+        prevVert = curVert;
+      }
+      G.K.U = curVert === -1 ? 1 : 0;
+      G.K.DN = curVert === 1 ? 1 : 0;
     };
     st.onpointerdown = (e) => { sd = 1; st.setPointerCapture(e.pointerId); mv(e); };
     st.onpointermove = (e) => { if (sd) mv(e); };
-    st.onpointerup = st.onpointercancel = () => { sd = 0; G.K.L = G.K.R = 0; kn.style.transform = ''; };
+    st.onpointerup = st.onpointercancel = () => {
+      sd = 0; prevVert = 0;
+      G.K.L = G.K.R = G.K.U = G.K.DN = 0;
+      kn.style.transform = '';
+    };
   }
 }

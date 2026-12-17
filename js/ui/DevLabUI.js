@@ -10,6 +10,7 @@ import { CFG, saveCFG, $$ } from '../core/ConfigManager.js';
 import { AU, sfx } from '../core/AudioEngine.js';
 import { eshot, go, startFlameTower, raiseShield } from '../bosses/RedScar.js';
 import { reset, startDeath } from '../scenes/GameplayScene.js';
+import { syncActiveCharProg, getPlayerMaxHp } from '../systems/ProgressionSystem.js';
 
 let _hooks = {
   showScene: () => {},
@@ -22,10 +23,11 @@ export function setDevLabHooks(hooks) {
 
 export function labShow() {
   const el = $$('lab');
-  if (el) el.style.display = G.scene == 'play' && G.lab ? 'flex' : 'none';
+  if (el) el.style.display = G.devMode && G.scene == 'play' && G.lab ? 'flex' : 'none';
 }
 
 export function startLab() {
+  if (!G.devMode) return;
   G.lab = 1;
   G.labAnim = '';
   if ($$('la')) $$('la').value = '';
@@ -112,7 +114,13 @@ export function initDevLabUI() {
   if ($$('l11')) $$('l11').onclick = () => {
     startLab(); G.ph = 'corr'; G.cam = 0; G.door = { o: 0, st: 0 }; G.orb = null; G.AL = -1; G.p.x = 40; G.p.tpt = 0; G.v.dh = 40;
   };
-  if ($$('lc')) $$('lc').onchange = (e) => { G.CUR = G.CH[e.target.value]; CFG.ch = e.target.value; saveCFG(); };
+  if ($$('lc')) $$('lc').onchange = (e) => {
+    G.CUR = G.CH[e.target.value];
+    CFG.ch = e.target.value;
+    syncActiveCharProg();
+    if (G.p) { const mhp = getPlayerMaxHp(); G.p.hp = mhp; G.p.dh = mhp; }
+    saveCFG();
+  };
   if ($$('l8')) $$('l8').onclick = () => { G.AL = 0; };
   if ($$('l9')) $$('l9').onclick = () => startDeath('p');
   if ($$('l10')) $$('l10').onclick = () => startDeath('v');
@@ -153,7 +161,7 @@ export function initDevLabUI() {
     G.v.labOnce = 1;
     raiseShield();
   };
-  if ($$('l4')) $$('l4').onclick = () => { G.p.hp = G.p.hp > 9 ? 9 : G.p.hp > 3 ? 3 : 32; G.p.dh = G.p.hp; };
+  if ($$('l4')) $$('l4').onclick = () => { const mhp = getPlayerMaxHp(); G.p.hp = G.p.hp > 9 ? 9 : G.p.hp > 3 ? 3 : mhp; G.p.dh = G.p.hp; };
   if ($$('l6')) $$('l6').onclick = () => { G.p.tpt = 0; G.labAnim = ''; $$('la').value = ''; };
   if ($$('la')) $$('la').onchange = (e) => { G.labAnim = e.target.value; };
 }

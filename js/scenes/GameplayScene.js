@@ -30,7 +30,7 @@ import {
 } from '../ui/VictoryResultsUI.js';
 import { tickBossFightTimer, runStats, formatTime, getPlayerProfile, getPlayerWorldRankInfo } from '../systems/LeaderboardSystem.js';
 import {
-  recordBossDamage, getPlayerModifiers, runRewards, getRankColor, ELEMENTS, MAX_PART_LEVEL, markBossEncountered,
+  recordBossDamage, getPlayerModifiers, getPlayerMaxHp, syncActiveCharProg, runRewards, getRankColor, ELEMENTS, MAX_PART_LEVEL, markBossEncountered,
 } from '../systems/ProgressionSystem.js';
 import {
   resetComboState, registerComboHit, stepComboSystem, drawComboHUD_HD,
@@ -46,6 +46,15 @@ import {
   drawIndividualShotsIn3D, drawIndividualFxAndPartsIn3D,
   getLaneZ, LANE_DEFS, MID_LANE_Z,
 } from '../core/RushStage3D.js';
+
+function compactInPlace(arr, keepFn) {
+  let w = 0;
+  for (let i = 0; i < arr.length; i++) {
+    const item = arr[i];
+    if (keepFn(item)) arr[w++] = item;
+  }
+  arr.length = w;
+}
 
 function buildBossArenaPlatforms() {
   const fy = bossFloorY();
@@ -87,8 +96,10 @@ export function reset() {
   G.fxs = []; G.S = []; G.eb = []; G.fires = []; G.parts = [];
   resetBossVFX();
 
+  syncActiveCharProg();
+  const maxHp = getPlayerMaxHp();
   G.p = {
-    x: 40, y: G.FY, vx: 0, vy: 0, f: 1, hp: 32, dh: 32, on: 1,
+    x: 40, y: G.FY, vx: 0, vy: 0, f: 1, hp: maxHp, dh: maxHp, on: 1,
     lane: 0, targetLane: 0, z: getLaneZ(0), laneTimer: 0, laneDur: 14, laneCD: 0, laneStartZ: getLaneZ(0), laneEndZ: getLaneZ(0),
     dash: 0, dd: 1, charge: 0, inv: 0, hurt: 0, stun: 0, sh: 0, dead: 0,
     wt: 0, wl: 0, ws: 0, wk: 0, kd: 1, ra: 0, tpt: 0, hm: 22, dj: 1,
@@ -137,11 +148,13 @@ export function restartBossRoomDirect({ resetLives = false } = {}) {
   G.plats = RushStage.arenaPlatformsEnabled ? buildBossArenaPlatforms() : [];
   resetBossVFX();
 
+  syncActiveCharProg();
+  const maxHp = getPlayerMaxHp();
   const W = G.W || 512;
   const FY = G.FY;
   const px = Math.max(BOSS_WALL_INSET + PLAYER_HALF_W, Math.min(W - BOSS_WALL_INSET - PLAYER_HALF_W, 88));
   G.p = {
-    x: px, y: FY, vx: 0, vy: 0, f: 1, hp: 32, dh: 32, on: 1,
+    x: px, y: FY, vx: 0, vy: 0, f: 1, hp: maxHp, dh: maxHp, on: 1,
     lane: 0, targetLane: 0, z: getLaneZ(0), laneTimer: 0, laneDur: 14, laneCD: 0, laneStartZ: getLaneZ(0), laneEndZ: getLaneZ(0),
     dash: 0, dd: 1, charge: 0, inv: 24, hurt: 0, stun: 0, sh: 0, dead: 0,
     wt: 0, wl: 0, ws: 0, wk: 0, kd: 1, ra: 0, tpt: 152, hm: 22, dj: 1,
@@ -332,7 +345,8 @@ export function enterLeaderboardFromLab() {
   G.orb = null;
   G.lbBoss = { frame: 0, mode: 'closed', tick: 0 };
   G.lbOrbSequenceDone = 0;
-  G.lbEntry = { active: 1, frame: 0, tick: 0, mode: 'open' };
+  // Porta esquerda já inicia ABERTA (16) para o personagem entrar continuamente e fecha (16 -> 0) atrás dele
+  G.lbEntry = { active: 1, frame: 16, tick: 0, mode: 'hold' };
   G.rin = 1;
   G.fw = 0.35;
   G.shopOpen = false; G.bagOpen = false; G.labModal = null; G.buildMode = false;
@@ -342,8 +356,10 @@ export function enterLeaderboardFromLab() {
   p.x = -10;
   p.y = LB_FLOOR;
   p.lane = 0; p.targetLane = 0; p.z = getLaneZ(0); p.laneTimer = 0;
-  p.vx = 0; p.vy = 0; p.on = 1; p.f = 1;
-  p.dash = 0; p.charge = 0; p.tpt = 152; p.vis = 1; p.ra = 0;
+  p.vx = 2.2; p.vy = 0; p.on = 1; p.f = 1;
+  p.dash = 0; p.charge = 0; p.tpt = 152; p.vis = 1;
+  // Mantém a progressão de passada contínua sem reiniciar o ciclo de corrida na porta
+  p.ra = Math.max(4, p.ra | 0);
   G.sc = [];
   for (let i = 0; i < 7; i++) G.sc.push({ x: p.x, y: p.y - 20, px: p.x, py: p.y - 20 });
 }
@@ -379,7 +395,8 @@ export function step() {
   if (G.ph == 'corr' && G.p.x >= LB_RIGHT - 42 && G.lbBoss.mode == 'closed' && !G.orb) doorStart();
   if (G.ph == 'open') cutStep();
   updateLBDoors();
-  if (G.ph == 'open' && G.lbBoss.mode == 'hold' && G.lbBoss.tick >= 12 && G.lbOrbSequenceDone) enterHallFromLB();
+  // Assim que a porta 2.5D abre totalmente (frame 16, mode 'hold') e Orbby finalizou, o jogador entra direto sem atraso nem reinício
+  if (G.ph == 'open' && G.lbBoss.mode == 'hold' && G.lbOrbSequenceDone) enterHallFromLB();
 
   if (G.ph == 'hall') {
     updateHall();
@@ -394,9 +411,13 @@ export function step() {
   }
 
   if (G.ph == 'boss' && G.bossDoorCloseTick >= 0) {
-    G.bossDoorCloseTick++;
-    G.bossDoorFrame = Math.max(0, 16 - Math.floor(G.bossDoorCloseTick / 3));
-    if (G.bossDoorFrame <= 0) { G.bossDoorCloseTick = -1; G.door.o = 0; }
+    if (!G.rin) {
+      G.bossDoorCloseTick++;
+      G.bossDoorFrame = Math.max(0, 16 - Math.floor((G.bossDoorCloseTick * 8) / 60));
+      if (G.bossDoorFrame <= 0) { G.bossDoorCloseTick = -1; G.bossDoorFrame = 0; G.door.o = 0; }
+    } else {
+      G.bossDoorFrame = 16;
+    }
   }
   if (G.ph == 'boss') {
     updV();
@@ -404,8 +425,9 @@ export function step() {
   }
 
   if (G.rin) {
-    G.p.vx = 2.2; G.p.f = 1; G.p.x += 2.2; G.p.ra++; G.p.on = 1; G.p.y = G.FY;
-    if (G.p.x >= 40) { G.rin = 0; G.p.ra = 0; G.p.vx = 0; }
+    const targetRinX = G.ph == 'boss' ? Math.max(BOSS_WALL_INSET + PLAYER_HALF_W + 30, 112) : 44;
+    G.p.vx = 2.3; G.p.f = 1; G.p.x += 2.3; G.p.wt += 0.3; G.p.ra = Math.max(4, (G.p.ra | 0) + 1); G.p.on = 1; G.p.y = G.FY;
+    if (G.p.x >= targetRinX) { G.rin = 0; G.p.ra = 0; G.p.vx = 0; }
   }
 
   const { p, v, W, FY, T, DF } = G;
@@ -493,7 +515,7 @@ export function step() {
       s.life = 0;
     }
   }
-  G.S = G.S.filter((s) => s.life > 0);
+  compactInPlace(G.S, (s) => s.life > 0);
 
   const ebMinX = G.ph == 'boss' ? BOSS_WALL_INSET + 9 : -8;
   const ebMaxX = G.ph == 'boss' ? W - BOSS_WALL_INSET - 9 : W + 8;
@@ -548,7 +570,7 @@ export function step() {
       e.dead = 1;
     }
   }
-  G.eb = G.eb.filter((e) => !e.dead);
+  compactInPlace(G.eb, (e) => !e.dead);
 
   const fireMinX = G.ph == 'boss' ? BOSS_WALL_INSET + 9 : 8;
   const fireMaxX = G.ph == 'boss' ? W - BOSS_WALL_INSET - 9 : W - 8;
@@ -570,18 +592,21 @@ export function step() {
       hurtP(4, f.x);
     }
   }
-  G.fires = G.fires.filter((f) => !f.dead);
+  compactInPlace(G.fires, (f) => !f.dead);
 
   if (G.ph == 'boss') updateBossVFX(1 / 60);
 
-  for (const q of G.parts) {
+  for (let i = 0; i < G.parts.length; i++) {
+    const q = G.parts[i];
     if (q.ring) q.r += q.vx;
     else { q.x += q.vx; q.y += q.vy; q.vy += q.gr; }
     q.l--;
   }
-  G.parts = G.parts.filter((q) => q.l > 0);
-  for (const q of G.fxs) q.t++;
-  G.fxs = G.fxs.filter((q) => q.t < 12);
+  compactInPlace(G.parts, (q) => q.l > 0);
+  for (let i = 0; i < G.fxs.length; i++) G.fxs[i].t++;
+  compactInPlace(G.fxs, (q) => q.t < 12);
+  const maxFxs = G.lowPerf ? 18 : 34;
+  if (G.fxs.length > maxFxs) G.fxs.splice(0, G.fxs.length - maxFxs);
 
   if (v.dh > v.hp && v.s != 'intro') v.dh = Math.max(v.hp, v.dh - 0.4);
   if (G.shake > 0) G.shake--;
@@ -740,14 +765,16 @@ export function draw() {
     if (G.over > 60 && !isVictoryUIOpen() && !isContinueModalOpen()) {
       const cy = (Math.min(H, 288) / 2) | 0;
       if (!G.lab && runRewards.xpGained > 0) {
-        g.fillStyle = 'rgba(6, 15, 28, 0.88)'; g.fillRect(0, cy - 32, W, 60);
-        ptx('FIM DE JOGO', W / 2, cy - 23, '#ff5266', 1);
-        ptx(`DADOS DE TREINO: +${runRewards.xpGained} XP (PEÇAS EVOLUIRAM)`, W / 2, cy - 10, '#ffe066', 1);
-        ptx('Enter ou toque: reiniciar', W / 2, cy + 8, '#ffffff', 1);
+        g.fillStyle = 'rgba(6, 15, 28, 0.88)'; g.fillRect(0, cy - 36, W, 68);
+        ptx('SISTEMA COMPROMETIDO', W / 2, cy - 27, '#ff5266', 1);
+        ptx('CONEXÃO PERDIDA — MISSÃO FALHOU', W / 2, cy - 16, '#ffb0b8', 1);
+        ptx(`DADOS DE TREINO: +${runRewards.xpGained} XP (PEÇAS EVOLUIRAM)`, W / 2, cy - 3, '#ffe066', 1);
+        ptx('Enter ou toque: reiniciar', W / 2, cy + 12, '#ffffff', 1);
       } else {
-        g.fillStyle = 'rgba(0,0,0,.62)'; g.fillRect(0, cy - 26, W, 40);
-        ptx(G.win ? 'REDSCAR DERROTADO' : 'FIM DE JOGO', W / 2, cy - 15, G.win ? '#58f09c' : '#ff5266', 1);
-        ptx('Enter ou toque: reiniciar', W / 2, cy - 1, '#ffffff', 1);
+        g.fillStyle = 'rgba(0,0,0,.62)'; g.fillRect(0, cy - 28, W, 48);
+        ptx(G.win ? 'REDSCAR DERROTADO' : 'SISTEMA COMPROMETIDO', W / 2, cy - 19, G.win ? '#58f09c' : '#ff5266', 1);
+        if (!G.win) ptx('CONEXÃO PERDIDA — TENTE NOVAMENTE', W / 2, cy - 8, '#ffb0b8', 1);
+        ptx('Enter ou toque: reiniciar', W / 2, cy + 5, '#ffffff', 1);
       }
     }
     if (G.paused) {

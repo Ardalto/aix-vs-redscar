@@ -51,6 +51,7 @@ const buildState = {
 
 let _enterLabRoom = null;
 let doorCooldown = 0;
+let doorRFrame = 16;
 
 export function setPlayerRoomHooks({ onEnterLabRoom } = {}) {
   if (typeof onEnterLabRoom === 'function') _enterLabRoom = onEnterLabRoom;
@@ -89,6 +90,7 @@ export function enterPlayerRoom(fromSide = 'right') {
   G.bagOpen = false;
   G.buildMode = false;
   doorCooldown = 26;
+  doorRFrame = fromSide === 'right' ? 16 : 0;
   AU.music(0);
 
   syncPlayerRoomPlatforms();
@@ -109,7 +111,8 @@ export function enterPlayerRoom(fromSide = 'right') {
   p.tpt = 152;
   p.vis = 1;
   p.dead = 0;
-  p.ra = 0;
+  // Preserva a progressão de movimento ao atravessar portas
+  p.ra = Math.max(4, p.ra | 0);
   G.sc = [];
   for (let i = 0; i < 7; i++) G.sc.push({ x: p.x, y: p.y - 20, px: p.x, py: p.y - 20 });
 }
@@ -282,6 +285,12 @@ export function updatePlayerRoom() {
   const { p } = G;
   if (doorCooldown > 0) doorCooldown--;
   if (buildState.flashTick > 0) buildState.flashTick--;
+
+  // Animação contínua (8 FPS, 0..16) da porta 2.5D direita por proximidade (sem reiniciar!)
+  const step8 = 8 / 60;
+  const nearRight = p.x >= LB_RIGHT - PLAYER_HALF_W - 74;
+  if (nearRight) doorRFrame = Math.min(16, doorRFrame + step8);
+  else doorRFrame = Math.max(0, doorRFrame - step8);
 
   // Porta Direita -> retorna ao Laboratório Interativo
   if (doorCooldown <= 0 && !G.buildMode && !G.bagOpen && p.x >= LB_RIGHT - PLAYER_HALF_W - 2 && p.vx > 0 && _enterLabRoom) {
@@ -531,8 +540,9 @@ export function drawPlayerRoom() {
   // 2. Parede traseira 3D personalizável + itens de parede
   withBackWallPlaneIn3D(g, drawPlayerRoomBackWall);
 
-  // 3. Porta direita (leva ao Laboratório)
-  drawDoorIn3D(g, LB_DOOR_COMMON, 10, 'right', LANE_DEFS[0].z, LB_FLOOR);
+  // 3. Porta 2.5D direita animada (leva ao Laboratório)
+  const LB_DOOR_25D = AssetLoader.getImage('doorBossPurple');
+  drawDoorIn3D(g, LB_DOOR_25D, Math.round(doorRFrame), 'right', LANE_DEFS[0].z, LB_FLOOR);
 
   // 4. RUA 2 (Fundo): plataformas customizadas + móveis da Rua 2 + jogador
   drawRushPlatformsForLane(g, G.plats, 1, activeLane);

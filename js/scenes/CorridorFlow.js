@@ -20,7 +20,7 @@ export function enterHallFromLB() {
 
   G.hallCamX = 0;
   G.hallEntryWalk = 1;
-  G.hallEntryStage = -1;
+  G.hallEntryStage = 0;
   G.hallEntryDelay = 0;
   G.hallEntryPanTick = 0;
   G.hallEntryStopX = 0;
@@ -36,9 +36,11 @@ export function enterHallFromLB() {
 
   const { p } = G;
   p.x = Math.min(p.x, LB_RIGHT - 6);
-  p.y = HALL_FLOOR; p.vx = 0; p.vy = 0; p.on = 1; p.f = 1;
+  p.y = HALL_FLOOR; p.vx = 2.2; p.vy = 0; p.on = 1; p.f = 1;
   p.lane = 0; p.targetLane = 0; p.z = getLaneZ(0); p.laneTimer = 0;
-  p.dash = 0; p.charge = 0; p.vis = 1; p.ra = 0;
+  p.dash = 0; p.charge = 0; p.vis = 1;
+  // Preserva a progressão de corrida contínua sem reiniciar a animação ao abrir a porta
+  p.ra = Math.max(4, p.ra | 0);
 
   G.hallEntryStartX = p.x;
   G.hallEntryStartCam = G.hallCamX;
@@ -106,11 +108,13 @@ export function finishHallBossEntry() {
   G.CUR = (G.MS && G.CH[G.MS.cs]) || G.CH[CFG.ch] || G.CUR;
 
   const { p, v, W } = G;
-  p.x = Math.max(BOSS_WALL_INSET + PLAYER_HALF_W, Math.min(W - BOSS_WALL_INSET - PLAYER_HALF_W, 88));
-  p.y = bossFloorY(); p.vx = 0; p.vy = 0; p.on = 1; p.f = 1; p.dash = 0; p.charge = 0;
+  // Entra na Arena do Boss atravessando a porta esquerda aberta, que fecha suavemente atrás dele (16 -> 0 a 8fps)
+  p.x = BOSS_WALL_INSET + PLAYER_HALF_W + 2;
+  p.y = bossFloorY(); p.vx = 2.3; p.vy = 0; p.on = 1; p.f = 1; p.dash = 0; p.charge = 0;
   p.lane = 0; p.targetLane = 0; p.z = getLaneZ(0); p.laneTimer = 0;
   p.vis = 1; p.dead = 0; p.dying = 0; p.hurt = 0; p.stun = 0; p.inv = 0; p.wl = 0; p.ws = 0; p.tpt = 152; p.sh = 0; p.ia = 0;
-  G.cam = 0; G.cf = 0; G.wh = 0; G.shake = 0; G.fw = 0; G.rin = 0; G.dth = null; G.win = 0; G.over = 0; G.AL = 200;
+  p.ra = Math.max(4, p.ra | 0);
+  G.cam = 0; G.cf = 0; G.wh = 0; G.shake = 0; G.fw = 0; G.rin = 1; G.dth = null; G.win = 0; G.over = 0; G.AL = 200;
   G.continues = G.maxContinues || 3;
   G.bossDeaths = 0;
   G.victoryCamera = false;
@@ -122,8 +126,8 @@ export function finishHallBossEntry() {
   G.sc = [];
   for (let i = 0; i < 7; i++) G.sc.push({ x: p.x, y: p.y - 20, px: p.x, py: p.y - 20 });
 
-  // A porta por onde o jogador entrou já aparece fechada na arena.
-  G.bossDoorFrame = 0; G.bossDoorCloseTick = -1; G.door.o = 0; G.door.st = 0;
+  // A porta esquerda da Arena começa ABERTA (16) e fecha suavemente atrás do jogador (16 -> 0 a 8fps)
+  G.bossDoorFrame = 16; G.bossDoorCloseTick = 0; G.door.o = 1; G.door.st = 0;
 
   // RedScar cai de fora da tela; a barra de vida começa a preencher ao tocar o piso.
   v.x = Math.max(BOSS_WALL_INSET + BOSS_HALF_W, Math.min(W - BOSS_WALL_INSET - BOSS_HALF_W, W - 150));
@@ -134,32 +138,37 @@ export function finishHallBossEntry() {
 
 export function updateHall() {
   const { p, W, H, K, PK, T } = G;
+  const step8fps = 8 / 60;
 
-  if (G.hallLeftDoor.mode == 'hold' && p.x > W + 10) {
+  // Só começa a fechar a porta de entrada do Corredor quando o jogador já entrou no corredor e a câmera mudou
+  if (G.hallLeftDoor.mode == 'hold' && G.hallCamX >= W * 0.5 && p.x > W + PLAYER_HALF_W + 14) {
     G.hallLeftDoor.mode = 'closing'; G.hallLeftDoor.tick = 0;
   }
   if (G.hallLeftDoor.mode == 'closing') {
     G.hallLeftDoor.tick++;
-    G.hallLeftDoor.frame = Math.max(0, 16 - Math.floor(G.hallLeftDoor.tick / 2));
-    if (G.hallLeftDoor.frame <= 0) { G.hallLeftDoor.mode = 'closed'; G.hallLeftDoor.tick = 0; }
+    G.hallLeftDoor.frame = Math.max(0, 16 - Math.floor(G.hallLeftDoor.tick * step8fps));
+    if (G.hallLeftDoor.frame <= 0) { G.hallLeftDoor.mode = 'closed'; G.hallLeftDoor.tick = 0; G.hallLeftDoor.frame = 0; }
   }
 
   if (G.hallEntryWalk) {
     p.y = HALL_FLOOR; p.vy = 0; p.on = 1; p.f = 1; p.dash = 0; p.charge = 0;
-    if (G.hallEntryStage < 0) {
-      p.vx = 0; p.ra = 0; G.hallEntryDelay++;
-      if (G.hallEntryDelay >= 60) { G.hallEntryStage = 0; G.hallEntryTick = 0; p.ra = 0; p.wt = 0; }
-      return;
-    }
-    p.vx = 2.2; p.wt += 0.3; p.ra++; p.x += 2.2; G.hallEntryTick++;
+    // Progressão contínua e suave ao atravessar a porta aberta (sem pausa/reinício)
+    const speed = G.hallEntryStage === 2 && G.hallEntryStopX > p.x
+      ? Math.max(1.2, Math.min(2.35, (G.hallEntryStopX - p.x) * 0.22 + 0.8))
+      : 2.35;
+    p.vx = speed;
+    p.wt += 0.3;
+    p.ra = Math.max(4, (p.ra | 0) + 1);
+    p.x += speed;
+    G.hallEntryTick++;
     if (G.hallEntryStage == 0) {
       if (p.x >= W + 14) { G.hallEntryStage = 1; G.hallEntryPanTick = 0; G.hallEntryStartCam = G.hallCamX; }
     } else if (G.hallEntryStage == 1) {
       G.hallEntryPanTick++;
-      const u = Math.min(1, G.hallEntryPanTick / 32);
+      const u = Math.min(1, G.hallEntryPanTick / 28);
       const easeOut = 1 - Math.pow(1 - u, 2);
       G.hallCamX = G.hallEntryStartCam + (W - G.hallEntryStartCam) * easeOut;
-      if (u >= 1) { G.hallEntryStage = 2; G.hallEntryStopX = p.x + 12; }
+      if (u >= 1) { G.hallEntryStage = 2; G.hallEntryStopX = p.x + 16; }
     } else if (G.hallEntryStage == 2 && p.x >= G.hallEntryStopX) {
       p.x = Math.max(W + PLAYER_HALF_W + 18, G.hallEntryStopX); p.vx = 0; p.ra = 0; G.hallCamX = W; G.hallEntryWalk = 0; G.hallEntryStage = 0;
     }
@@ -249,20 +258,23 @@ export function updateHall() {
 
   if (G.hallBossSeq.mode == 'opening') {
     G.hallBossDoor.tick++;
-    G.hallBossDoor.frame = Math.min(16, Math.floor(G.hallBossDoor.tick / 2));
+    G.hallBossDoor.frame = Math.min(16, Math.floor(G.hallBossDoor.tick * step8fps));
     if (G.hallBossDoor.frame >= 16) {
+      G.hallBossDoor.frame = 16;
       G.hallBossDoor.mode = 'hold';
       G.hallBossSeq = { mode: 'enter', tick: 0 };
+      p.ra = Math.max(4, p.ra | 0);
+      p.vx = 2.35;
     }
     return;
   }
 
   if (G.hallBossSeq.mode == 'enter') {
-    p.vx = 2.2; p.f = 1; p.wt += 0.3; p.ra++; p.x += 2.2; p.y = HALL_FLOOR; p.vy = 0; p.on = 1;
+    p.vx = 2.35; p.f = 1; p.wt += 0.3; p.ra = Math.max(4, (p.ra | 0) + 1); p.x += 2.35; p.y = HALL_FLOOR; p.vy = 0; p.on = 1;
     p.lane = 0; p.targetLane = 0; p.z = getLaneZ(0);
     G.hallCamX = W;
     G.hallBossDoor.frame = 16;
-    G.hallArenaReveal = Math.min(1, G.hallArenaReveal + 1 / 38);
+    G.hallArenaReveal = Math.min(1, G.hallArenaReveal + 1 / 36);
     if (p.x >= 2 * W + 24 && G.hallArenaReveal >= 1) finishHallBossEntry();
     return;
   }

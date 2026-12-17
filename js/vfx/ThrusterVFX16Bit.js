@@ -111,6 +111,7 @@ export class ThrusterVFX16Bit {
   }
 
   spawnTrailSmoke(x, y, fromStall = false) {
+    if (this.smokeParticles.length >= 38) return;
     this.smokeParticles.push({
       x: x + (Math.random() - 0.5) * 6,
       y: y + (Math.random() - 0.5) * 6,
@@ -164,6 +165,7 @@ export class ThrusterVFX16Bit {
       this.smokeSpawnAccum = 0;
     }
 
+    const hasFreshStallFire = boss.state === 'FALL_STALL' && this.particles.some((p) => p.isStallFlame);
     for (let i = this.smokeParticles.length - 1; i >= 0; i--) {
       const s = this.smokeParticles[i];
       s.age += dt;
@@ -178,7 +180,6 @@ export class ThrusterVFX16Bit {
         s.vy = 0;
       }
 
-      const hasFreshStallFire = boss.state === 'FALL_STALL' && this.particles.some((p) => p.isStallFlame);
       if (isLosingAltitude && !hasFreshStallFire) {
         s.alpha = Math.max(0, s.alpha - s.baseAlpha * 2.2 * dt);
         s.size += 8.0 * dt;

@@ -91,11 +91,21 @@ export function lockOrient(m) {
 
 export async function goFull() {
   const de = document.documentElement;
+  const app = document.getElementById('app');
+  const fsEl = document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement;
   try {
-    if (!document.fullscreenElement && de.requestFullscreen) {
-      await de.requestFullscreen({ navigationUI: 'hide' });
+    if (!fsEl) {
+      const target = de || app;
+      if (target && target.requestFullscreen) {
+        await target.requestFullscreen({ navigationUI: 'hide' });
+      } else if (target && target.webkitRequestFullscreen) {
+        target.webkitRequestFullscreen();
+      } else if (target && target.msRequestFullscreen) {
+        target.msRequestFullscreen();
+      }
     }
   } catch {}
+  try { window.scrollTo(0, 1); } catch {}
   G.ORLOCK = await lockOrient(G.PORT ? 'portrait' : 'landscape');
   fit();
 }
@@ -117,16 +127,20 @@ export function toggleOrient() {
 }
 
 export function initViewportListeners() {
-  ['click', 'touchend', 'keydown'].forEach((ev) =>
-    addEventListener(ev, () => {
-      if (!G.FSDONE) {
-        G.FSDONE = 1;
-        goFull();
-      }
-    }, { passive: true })
+  const isTouchDevice = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  const tryAutoFull = () => {
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement;
+    if (!G.FSDONE || (isTouchDevice && !fsEl)) {
+      G.FSDONE = 1;
+      goFull();
+    }
+  };
+  ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'].forEach((ev) =>
+    addEventListener(ev, tryAutoFull, { passive: true })
   );
   document.addEventListener('fullscreenchange', () => setTimeout(fit, 120));
-  if (matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window) {
+  document.addEventListener('webkitfullscreenchange', () => setTimeout(fit, 120));
+  if (isTouchDevice) {
     document.body.classList.add('touch');
   }
   addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true });

@@ -11,7 +11,7 @@ import { sfx } from '../core/AudioEngine.js';
 import { EventBus, EVENTS } from '../core/EventBus.js';
 import { REDSCAR_META } from '../bosses/RedScar.js';
 import {
-  ATTR_DEFS, ATTR_PRESETS, MAX_ATTR_LEVEL, makeDefaultAttributes, normalizeAttributes,
+  ATTR_DEFS, ATTR_PRESETS, MAX_ATTR_LEVEL, makeStarterAttributesForChar, normalizeAttributes,
   getAttrUpgradeCost, getTotalSpentForLevel, getAttrPointsForPlayerLevelUp,
   computeAttributeBonuses,
 } from './AttributesSystem.js';
@@ -303,31 +303,73 @@ const makeStarterConsumables = () => ({
   luck_module: 1,
 });
 
-const DEFAULT_PROG = () => ({
+const makeDefaultCharProg = (charId = 'aix') => ({
+  level: 1,
   xp: 0,
   totalXpEarned: 0,
-  level: 1,
-  scrap: 60,
   attrPoints: 15,
-  attributes: makeDefaultAttributes(),
-  materials: makeStarterMaterials(),
-  consumables: makeStarterConsumables(),
-  ownedDecor: makeStarterOwnedDecor(),
-  overclockedWeapons: {},
-  labRecords: { bestDps15s: 0, perfectDrillCleared: false, laneDrillCleared: false },
-  upgrades: { buster: 0, charge: 0, armor: 0, boots: 0 },
-  ownedParts: makeDefaultOwnedParts(),
-  equipped: {
-    helmet: 'helmet_base',
-    chest: 'chest_base',
-    arms: 'arms_base',
-    legs: 'legs_base',
-    weapon: 'weapon_buster_base',
-  },
-  bossesDefeated: 0,
-  encounteredBosses: [],
-  defeatedBosses: [],
+  attributes: makeStarterAttributesForChar(charId),
 });
+
+export function getActiveCharId() {
+  return (G.CUR && G.CUR.id === 'aiz') ? 'aiz' : 'aix';
+}
+
+export function getCharProg(charId = getActiveCharId()) {
+  const id = charId === 'aiz' ? 'aiz' : 'aix';
+  if (!PROG.chars || typeof PROG.chars !== 'object') {
+    PROG.chars = {
+      aix: makeDefaultCharProg('aix'),
+      aiz: makeDefaultCharProg('aiz'),
+    };
+  }
+  if (!PROG.chars[id]) PROG.chars[id] = makeDefaultCharProg(id);
+  return PROG.chars[id];
+}
+
+export function syncActiveCharProg() {
+  const id = getActiveCharId();
+  const cp = getCharProg(id);
+  cp.attributes = normalizeAttributes(cp.attributes, id);
+  PROG.level = cp.level;
+  PROG.xp = cp.xp;
+  PROG.totalXpEarned = cp.totalXpEarned;
+  PROG.attrPoints = cp.attrPoints;
+  PROG.attributes = cp.attributes;
+  return cp;
+}
+
+const DEFAULT_PROG = () => {
+  const aix = makeDefaultCharProg('aix');
+  const aiz = makeDefaultCharProg('aiz');
+  return {
+    attrV2: true,
+    chars: { aix, aiz },
+    xp: aix.xp,
+    totalXpEarned: aix.totalXpEarned,
+    level: aix.level,
+    scrap: 60,
+    attrPoints: aix.attrPoints,
+    attributes: aix.attributes,
+    materials: makeStarterMaterials(),
+    consumables: makeStarterConsumables(),
+    ownedDecor: makeStarterOwnedDecor(),
+    overclockedWeapons: {},
+    labRecords: { bestDps15s: 0, perfectDrillCleared: false, laneDrillCleared: false },
+    upgrades: { buster: 0, charge: 0, armor: 0, boots: 0 },
+    ownedParts: makeDefaultOwnedParts(),
+    equipped: {
+      helmet: 'helmet_base',
+      chest: 'chest_base',
+      arms: 'arms_base',
+      legs: 'legs_base',
+      weapon: 'weapon_buster_base',
+    },
+    bossesDefeated: 0,
+    encounteredBosses: [],
+    defeatedBosses: [],
+  };
+};
 
 export let PROG = DEFAULT_PROG();
 
@@ -418,13 +460,32 @@ function loadProg() {
             if (p.ownedDecor[k] != null) dec[k] = Math.max(0, Number(p.ownedDecor[k]) | 0);
           }
         }
+        const needsAttrReset = p.attrV2 !== true;
+        const loadCharEntry = (rawChar, charId, fallbackLegacy = false) => {
+          const base = makeDefaultCharProg(charId);
+          const src = (rawChar && typeof rawChar === 'object') ? rawChar : (fallbackLegacy ? p : null);
+          if (!src) return base;
+          return {
+            level: Math.max(1, Number(src.level) || 1),
+            xp: Math.max(0, Number(src.xp) || 0),
+            totalXpEarned: Math.max(0, Number(src.totalXpEarned) || 0),
+            attrPoints: src.attrPoints != null ? Math.max(0, Number(src.attrPoints) || 0) : 15,
+            attributes: needsAttrReset ? makeStarterAttributesForChar(charId) : normalizeAttributes(src.attributes, charId),
+          };
+        };
+        const chars = {
+          aix: loadCharEntry(p.chars && p.chars.aix, 'aix', !p.chars),
+          aiz: loadCharEntry(p.chars && p.chars.aiz, 'aiz', false),
+        };
         PROG = {
-          xp: Math.max(0, Number(p.xp) || 0),
-          totalXpEarned: Math.max(0, Number(p.totalXpEarned) || 0),
-          level: Math.max(1, Number(p.level) || 1),
+          attrV2: true,
+          chars,
+          xp: chars.aix.xp,
+          totalXpEarned: chars.aix.totalXpEarned,
+          level: chars.aix.level,
           scrap: Math.max(0, Number(p.scrap) || 0),
-          attrPoints: p.attrPoints != null ? Math.max(0, Number(p.attrPoints) || 0) : 15,
-          attributes: normalizeAttributes(p.attributes),
+          attrPoints: chars.aix.attrPoints,
+          attributes: chars.aix.attributes,
           materials: mats,
           consumables: cons,
           ownedDecor: dec,
@@ -459,11 +520,20 @@ function loadProg() {
 
 function saveProg() {
   try {
+    const id = getActiveCharId();
+    const cp = getCharProg(id);
+    cp.level = Math.max(1, Number(PROG.level) || 1);
+    cp.xp = Math.max(0, Number(PROG.xp) || 0);
+    cp.totalXpEarned = Math.max(0, Number(PROG.totalXpEarned) || 0);
+    cp.attrPoints = Math.max(0, Number(PROG.attrPoints) || 0);
+    cp.attributes = normalizeAttributes(PROG.attributes, id);
+    PROG.attributes = cp.attributes;
     localStorage.setItem(PROG_STORAGE_KEY, JSON.stringify(PROG));
   } catch {}
 }
 
 export function resetRunRewards() {
+  syncActiveCharProg();
   combatTelemetry.totalDamage = 0;
   combatTelemetry.weaknessDamage = 0;
   combatTelemetry.shotsFired = 0;
@@ -563,22 +633,24 @@ export function syncFightTimerFrames(frames) {
 }
 
 function grantPlayerXP(amount) {
+  const cp = syncActiveCharProg();
   const n = Math.max(0, Math.round(amount || 0));
-  runRewards.playerBefore = { level: PROG.level, xp: PROG.xp, nextXp: xpForNextLevel(PROG.level) };
+  runRewards.playerBefore = { level: cp.level, xp: cp.xp, nextXp: xpForNextLevel(cp.level) };
   if (n > 0) {
-    PROG.xp += n;
-    PROG.totalXpEarned += n;
-    while (PROG.xp >= xpForNextLevel(PROG.level)) {
-      PROG.xp -= xpForNextLevel(PROG.level);
-      PROG.level++;
+    cp.xp += n;
+    cp.totalXpEarned += n;
+    while (cp.xp >= xpForNextLevel(cp.level)) {
+      cp.xp -= xpForNextLevel(cp.level);
+      cp.level++;
       runRewards.leveledUp = true;
       PROG.scrap += 20;
       runRewards.scrapGained += 20;
-      const ptsGain = getAttrPointsForPlayerLevelUp(PROG.level);
-      PROG.attrPoints = (PROG.attrPoints || 0) + ptsGain;
+      const ptsGain = getAttrPointsForPlayerLevelUp(cp.level);
+      cp.attrPoints = (cp.attrPoints || 0) + ptsGain;
     }
   }
-  runRewards.playerAfter = { level: PROG.level, xp: PROG.xp, nextXp: xpForNextLevel(PROG.level) };
+  syncActiveCharProg();
+  runRewards.playerAfter = { level: cp.level, xp: cp.xp, nextXp: xpForNextLevel(cp.level) };
 }
 
 function grantEquippedPartsXP(totalFightXp) {
@@ -764,16 +836,18 @@ export function settleBossVictory(bossMeta = REDSCAR_META, fightFrames = combatT
   runRewards.stageRank = stageRank;
 
   // Peças de aprimoramento (moeda de oficina) + Pontos de Atributo + Materiais + drop aleatório do chefe
-  const attrBonus = computeAttributeBonuses(PROG.attributes);
+  const cp = syncActiveCharProg();
+  const attrBonus = computeAttributeBonuses(cp.attributes, getActiveCharId());
   const scrapMult = (diff.xpMult || 1) * (1 + (attrBonus.scrapLuckPct || 0));
   const scrapReward = Math.round((35 + timeBonusPct * 0.25 + (runRewards.noDamage ? 25 : 0)) * scrapMult);
   PROG.scrap += scrapReward;
   runRewards.scrapGained += scrapReward;
 
-  // Pontos de atributo por vitória (escala com dificuldade + rank)
-  const attrPtsBefore = PROG.attrPoints || 0;
+  // Pontos de atributo por vitória (escala com dificuldade + rank — exclusivo do personagem ativo)
+  const attrPtsBefore = cp.attrPoints || 0;
   const attrPtsVictory = Math.max(8, Math.round((12 + timeBonusPct * 0.12) * (diff.xpMult || 1)));
-  PROG.attrPoints = attrPtsBefore + attrPtsVictory;
+  cp.attrPoints = attrPtsBefore + attrPtsVictory;
+  syncActiveCharProg();
 
   // Materiais dropados do chefe (para Forja de Armas e Ornamentação da Sala)
   PROG.materials = PROG.materials || makeStarterMaterials();
@@ -869,29 +943,46 @@ export function purchaseUpgrade(id) {
 }
 
 export function upgradeAttribute(attrId) {
-  if (!PROG.attributes || !ATTR_DEFS.some((a) => a.id === attrId)) return { ok: false, reason: 'invalid' };
-  const cur = PROG.attributes[attrId] || 1;
+  const cp = syncActiveCharProg();
+  if (!cp.attributes || !ATTR_DEFS.some((a) => a.id === attrId)) return { ok: false, reason: 'invalid' };
+  const cur = Math.max(0, cp.attributes[attrId] | 0);
   if (cur >= MAX_ATTR_LEVEL) return { ok: false, reason: 'max' };
   const cost = getAttrUpgradeCost(cur);
-  if (cost === null || (PROG.attrPoints || 0) < cost) return { ok: false, reason: 'points', cost };
-  PROG.attrPoints -= cost;
-  PROG.attributes[attrId] = cur + 1;
+  if (cost === null || (cp.attrPoints || 0) < cost) return { ok: false, reason: 'points', cost };
+  cp.attrPoints -= cost;
+  cp.attributes[attrId] = cur + 1;
+  syncActiveCharProg();
   saveProg();
   sfx('oconn');
   sfx('mok');
+  if (attrId === 'VIT' && G.p) {
+    const newMax = getPlayerMaxHp();
+    G.p.hp = Math.min(newMax, G.p.hp + 2);
+    G.p.dh = G.p.hp;
+  }
   return { ok: true, newLevel: cur + 1, cost };
 }
 
 export function respecAttributes() {
-  if (!PROG.attributes) return 0;
+  const id = getActiveCharId();
+  const cp = syncActiveCharProg();
+  if (!cp.attributes) return 0;
+  const base = makeStarterAttributesForChar(id);
   let refund = 0;
   for (const def of ATTR_DEFS) {
-    refund += getTotalSpentForLevel(PROG.attributes[def.id] || 1);
-    PROG.attributes[def.id] = 1;
+    const minLv = base[def.id] || 0;
+    refund += getTotalSpentForLevel(cp.attributes[def.id] || minLv, minLv);
+    cp.attributes[def.id] = minLv;
   }
   if (refund > 0) {
-    PROG.attrPoints = (PROG.attrPoints || 0) + refund;
+    cp.attrPoints = (cp.attrPoints || 0) + refund;
+    syncActiveCharProg();
     saveProg();
+    if (G.p) {
+      const maxHp = getPlayerMaxHp();
+      G.p.hp = Math.min(maxHp, G.p.hp);
+      G.p.dh = Math.min(maxHp, G.p.dh);
+    }
     sfx('cardsw');
   }
   return refund;
@@ -899,23 +990,24 @@ export function respecAttributes() {
 
 /**
  * Aplica um preset de build distribuindo automaticamente todos os pontos disponíveis
- * seguindo exatamente os custos normalizados Nv 1..50.
+ * seguindo exatamente os custos normalizados Nv 0..50.
  */
 export function applyAttributePreset(presetId) {
+  const cp = syncActiveCharProg();
   const preset = ATTR_PRESETS.find((p) => p.id === presetId);
-  if (!preset || !PROG.attributes) return { spent: 0, levelsGained: 0 };
+  if (!preset || !cp.attributes) return { spent: 0, levelsGained: 0 };
   let spent = 0;
   let levelsGained = 0;
   let safety = 0;
   while (safety++ < 250) {
     let upgradedAny = false;
     for (const statId of preset.order) {
-      const cur = PROG.attributes[statId] || 1;
+      const cur = Math.max(0, cp.attributes[statId] | 0);
       if (cur >= MAX_ATTR_LEVEL) continue;
       const cost = getAttrUpgradeCost(cur);
-      if (cost !== null && (PROG.attrPoints || 0) >= cost) {
-        PROG.attrPoints -= cost;
-        PROG.attributes[statId] = cur + 1;
+      if (cost !== null && (cp.attrPoints || 0) >= cost) {
+        cp.attrPoints -= cost;
+        cp.attributes[statId] = cur + 1;
         spent += cost;
         levelsGained++;
         upgradedAny = true;
@@ -924,6 +1016,7 @@ export function applyAttributePreset(presetId) {
     if (!upgradedAny) break;
   }
   if (levelsGained > 0) {
+    syncActiveCharProg();
     saveProg();
     sfx('oconn');
     sfx('mok');
@@ -1039,7 +1132,11 @@ export function recordLabDrillResult(drillId, value) {
       rewardScrap = 10;
     }
   }
-  if (rewardPts > 0) PROG.attrPoints = (PROG.attrPoints || 0) + rewardPts;
+  if (rewardPts > 0) {
+    const cp = syncActiveCharProg();
+    cp.attrPoints = (cp.attrPoints || 0) + rewardPts;
+    syncActiveCharProg();
+  }
   if (rewardScrap > 0) PROG.scrap += rewardScrap;
   saveProg();
   return { isRecord, rewardPts, rewardScrap };
@@ -1102,10 +1199,16 @@ export function useConsumable(consId) {
   PROG.consumables[consId]--;
   let msg = '';
   if (def.effect === 'heal') {
-    if (G.p) { G.p.hp = 32; G.p.dh = 32; }
+    if (G.p) {
+      const maxHp = getPlayerMaxHp();
+      G.p.hp = maxHp;
+      G.p.dh = maxHp;
+    }
     msg = 'HP 100% RESTAURADO!';
   } else if (def.effect === 'attr_pts') {
-    PROG.attrPoints = (PROG.attrPoints || 0) + (def.value || 5);
+    const cp = syncActiveCharProg();
+    cp.attrPoints = (cp.attrPoints || 0) + (def.value || 5);
+    syncActiveCharProg();
     msg = `+${def.value || 5} PTS DE ATRIBUTO!`;
   } else if (def.effect === 'scrap') {
     PROG.scrap += def.value || 35;
@@ -1116,10 +1219,25 @@ export function useConsumable(consId) {
   return { ok: true, msg };
 }
 
+export function getPlayerMaxHp() {
+  const id = getActiveCharId();
+  const cp = syncActiveCharProg();
+  const attr = computeAttributeBonuses(cp.attributes, id);
+  return 32 + (attr.maxHpBonus || 0);
+}
+
+export function isBossGearActive() {
+  const cp = syncActiveCharProg();
+  return !!(cp.attributes && (cp.attributes.EN | 0) >= 1);
+}
+
 /**
- * Modificadores ativos de combate e movimentação combinando Árvore de Evolução + 5 Peças Equipadas + 5 Atributos.
+ * Modificadores ativos de combate e movimentação combinando Árvore de Evolução + 5 Peças Equipadas + 6 Atributos do personagem ativo.
+ * Armas e armaduras dos bosses (def.bossId) são ativadas (EN >= 1) e melhoradas pelo atributo NÚCLEO (EN).
  */
 export function getPlayerModifiers() {
+  const id = getActiveCharId();
+  const cp = syncActiveCharProg();
   const busterLv = getUpgradeLevel('buster');
   const chargeLv = getUpgradeLevel('charge');
   const armorLv = getUpgradeLevel('armor');
@@ -1130,38 +1248,49 @@ export function getPlayerModifiers() {
   const arms = getEquippedPart('arms');
   const legs = getEquippedPart('legs');
   const weapon = getEquippedPart('weapon');
-  const attr = computeAttributeBonuses(PROG.attributes);
+  const attr = computeAttributeBonuses(cp.attributes, id);
   const setSyn = getArmorSetSynergy();
   const ocLv = (weapon && PROG.overclockedWeapons && PROG.overclockedWeapons[weapon.id]) || 0;
 
+  // Peças de boss (def.bossId) só ativam se NÚCLEO (EN) >= 1 e escalam com bossGearBonusPct
+  const partMult = (part) => {
+    if (!part) return 0;
+    if (!part.bossId) return 1;
+    return attr.bossGearActive ? (1 + attr.bossGearBonusPct) : 0;
+  };
+
   const partAtkBonus =
-    ((arms && arms.stat.atkPct ? arms.stat.atkPct * arms.level : 0) +
-     (weapon && weapon.stat.atkPct ? weapon.stat.atkPct * weapon.level : 0) +
+    ((arms && arms.stat.atkPct ? arms.stat.atkPct * arms.level * partMult(arms) : 0) +
+     (weapon && weapon.stat.atkPct ? weapon.stat.atkPct * weapon.level * partMult(weapon) : 0) +
      setSyn.bonusPct + ocLv * 0.08);
-  const helmCharge = (helm && helm.stat.chargePct ? helm.stat.chargePct * helm.level : 0) +
-    (weapon && weapon.stat.chargePct ? weapon.stat.chargePct * weapon.level : 0);
+  const helmCharge =
+    (helm && helm.stat.chargePct ? helm.stat.chargePct * helm.level * partMult(helm) : 0) +
+    (weapon && weapon.stat.chargePct ? weapon.stat.chargePct * weapon.level * partMult(weapon) : 0);
   const partChargeMult = Math.max(0.55, 1 - helmCharge - attr.chargePct);
-  const partDefBonus = chest && chest.stat.defPct ? chest.stat.defPct * chest.level : 0;
-  const partInvBonus = chest && chest.stat.invFrames ? chest.stat.invFrames * chest.level : 0;
-  const partSpdBonus = (legs && legs.stat.spdPct ? legs.stat.spdPct * legs.level : 0) + attr.spdPct;
+  const partDefBonus = (chest && chest.stat.defPct ? chest.stat.defPct * chest.level * partMult(chest) : 0) + attr.defPct;
+  const partInvBonus = (chest && chest.stat.invFrames ? Math.round(chest.stat.invFrames * chest.level * partMult(chest)) : 0) + attr.invBonusFrames;
+  const partSpdBonus = (legs && legs.stat.spdPct ? legs.stat.spdPct * legs.level * partMult(legs) : 0) + attr.spdPct;
 
   const baseCh1 = [40, 34, 28, 22][chargeLv] || 40;
   const baseCh2 = [90, 76, 62, 50][chargeLv] || 90;
 
   return {
+    maxHp: 32 + (attr.maxHpBonus || 0),
     dmgMult: Number((1 + busterLv * 0.12 + partAtkBonus + attr.atkPct).toFixed(3)),
     charge1: Math.max(14, Math.round(baseCh1 * partChargeMult)),
     charge2: Math.max(32, Math.round(baseCh2 * partChargeMult)),
-    dmgTakenMult: Math.max(0.45, ([1, 0.88, 0.78, 0.68][armorLv] || 1) - partDefBonus),
+    dmgTakenMult: Math.max(0.42, ([1, 0.88, 0.78, 0.68][armorLv] || 1) - partDefBonus),
     invFrames: 70 + armorLv * 8 + partInvBonus,
     dashSpd: Number((3.5 + bootsLv * 0.32 + partSpdBonus * 2.2).toFixed(2)),
     runSpd: Number((2.2 + bootsLv * 0.14 + partSpdBonus * 1.4).toFixed(2)),
-    weaponElement: (weapon && weapon.element) || 'neutral',
+    weaponElement: (weapon && (!weapon.bossId || attr.bossGearActive)) ? (weapon.element || 'neutral') : 'neutral',
     weaponKind: (weapon && weapon.weaponKind) || 'buster',
     elemBonusMult: Number((1 + attr.elemBonusPct).toFixed(3)),
     critChance: attr.critChance,
     critMult: attr.critMult,
     perfectWindowBonus: attr.perfectWindowBonus,
+    bossGearActive: attr.bossGearActive,
+    bossGearBonusPct: attr.bossGearBonusPct,
   };
 }
 

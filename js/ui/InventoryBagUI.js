@@ -11,7 +11,7 @@ import { ptw, ptx } from '../core/PixelFont.js';
 import { lpt } from '../core/ViewportManager.js';
 import {
   PROG, PART_CATALOG, ELEMENTS, MAX_PART_LEVEL,
-  equipPart, useConsumable,
+  equipPart, useConsumable, isBossGearActive, syncActiveCharProg,
 } from '../systems/ProgressionSystem.js';
 import {
   MATERIAL_CATALOG, CONSUMABLE_CATALOG, DECOR_CATALOG, countPlacedDecor,
@@ -81,15 +81,21 @@ function getItemsForTab(tab) {
       const st = PROG.ownedParts[pid];
       const eq = PROG.equipped && PROG.equipped[def.slot] === pid;
       const el = ELEMENTS[def.element] || ELEMENTS.neutral;
+      const bossLocked = !!(def.bossId && !isBossGearActive());
       out.push({
         id: pid,
         kind: 'part',
         name: en ? def.en : def.pt,
-        desc: en ? def.descEn : def.descPt,
-        tag: eq ? (en ? 'EQUIPPED' : 'EQUIPADO') : `NV${st.level}/${MAX_PART_LEVEL}`,
+        desc: bossLocked
+          ? (en ? 'SEALED — UPGRADE CORE (EN) LV 1+' : 'SELADO — ATIVE NÚCLEO (EN) NV 1+')
+          : (en ? def.descEn : def.descPt),
+        tag: bossLocked
+          ? (en ? 'CORE OFF' : 'NÚCLEO 0')
+          : (eq ? (en ? 'EQUIPPED' : 'EQUIPADO') : `NV${st.level}/${MAX_PART_LEVEL}`),
         badge: el.badge,
-        color: el.color,
+        color: bossLocked ? '#b088cc' : el.color,
         equipped: eq,
+        bossLocked,
       });
     }
     return out;

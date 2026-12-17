@@ -5,15 +5,15 @@
  */
 
 const GLYPHS = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789ABCDEF$#+-*/=<>{}[]';
-const GRID_PLANES = 9;
-const H_LINES_PER_PLANE = 6;
-const V_LINES_PER_PLANE = 8;
+const GRID_PLANES = 5;
+const H_LINES_PER_PLANE = 3;
+const V_LINES_PER_PLANE = 4;
 const WORLD_SPAN_X = 2400;
 const WORLD_SPAN_Y = 1400;
 const MIN_Z = 140;
 const MAX_Z = 1900;
 const FOCAL_LENGTH = 760;
-const OPACITY_SCALE = 0.85;
+const OPACITY_SCALE = 0.68;
 
 const BOOT_TIMING = {
   linesStart: 0.0,
@@ -124,12 +124,12 @@ export class LimboBackground {
   }
 
   rebuildCodeColumns() {
-    const count = Math.max(18, Math.round(42 * this.config.codeDensity));
+    const count = Math.max(12, Math.round(24 * this.config.codeDensity));
     this.codeColumns = Array.from({ length: count }, () => this.createCodeColumn(true, true));
   }
 
   rebuildParticles() {
-    this.ambientParticles = Array.from({ length: 48 }, () => ({
+    this.ambientParticles = Array.from({ length: 28 }, () => ({
       wx: (Math.random() - 0.5) * WORLD_SPAN_X,
       wy: (Math.random() - 0.5) * WORLD_SPAN_Y,
       z: MIN_Z + Math.random() * (MAX_Z - MIN_Z),
@@ -148,7 +148,7 @@ export class LimboBackground {
     this.elapsed += dt;
     const boot = this.getBootFactors();
 
-    // 1. Fundo radial
+    // 1. Fundo radial mais escuro e profundo
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, width, height);
     if (boot.gradient > 0.001) {
@@ -157,10 +157,10 @@ export class LimboBackground {
       const maxRadius = Math.hypot(cx, cy) * 1.08;
       const g = this.config.glowIntensity * OPACITY_SCALE * boot.gradient;
       const grad = ctx.createRadialGradient(cx, cy, Math.min(width, height) * 0.03, cx, cy, maxRadius);
-      grad.addColorStop(0.0, `rgb(${Math.min(255, Math.round(28 * g + 4 * boot.gradient))}, ${Math.min(255, Math.round(66 * g + 8 * boot.gradient))}, ${Math.min(255, Math.round(150 * g + 14 * boot.gradient))})`);
-      grad.addColorStop(0.28, `rgb(${Math.round(14 * g + 3 * boot.gradient)}, ${Math.round(34 * g + 6 * boot.gradient)}, ${Math.round(88 * g + 10 * boot.gradient)})`);
-      grad.addColorStop(0.58, `rgb(${Math.round(5 * boot.gradient)}, ${Math.round(12 * boot.gradient)}, ${Math.round(28 * boot.gradient)})`);
-      grad.addColorStop(0.82, `rgb(${Math.round(2 * boot.gradient)}, ${Math.round(5 * boot.gradient)}, ${Math.round(12 * boot.gradient)})`);
+      grad.addColorStop(0.0, `rgb(${Math.min(255, Math.round(14 * g + 2 * boot.gradient))}, ${Math.min(255, Math.round(34 * g + 4 * boot.gradient))}, ${Math.min(255, Math.round(82 * g + 8 * boot.gradient))})`);
+      grad.addColorStop(0.28, `rgb(${Math.round(7 * g + 1 * boot.gradient)}, ${Math.round(18 * g + 3 * boot.gradient)}, ${Math.round(48 * g + 6 * boot.gradient)})`);
+      grad.addColorStop(0.58, `rgb(${Math.round(2 * boot.gradient)}, ${Math.round(6 * boot.gradient)}, ${Math.round(16 * boot.gradient)})`);
+      grad.addColorStop(0.82, `rgb(${Math.round(1 * boot.gradient)}, ${Math.round(2 * boot.gradient)}, ${Math.round(6 * boot.gradient)})`);
       grad.addColorStop(1.0, 'rgb(0, 0, 0)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, width, height);

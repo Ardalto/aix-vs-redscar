@@ -324,8 +324,8 @@ export function drawCorr() {
     drawUpgradeTerminal();
   });
 
-  // 3. Portas laterais na parede 3D + Jogador, Sombra 3D, Tiros e Partículas na rua ativa
-  drawDoorIn3D(g, LB_DOOR_COMMON, lbEntry.active ? lbEntry.frame : 0, 'left', LANE_DEFS[0].z, LB_FLOOR);
+  // 3. Portas 2.5D (17 frames) coladas nas paredes laterais da Leaderboard Room
+  drawDoorIn3D(g, LB_DOOR_BOSS, lbEntry.active ? lbEntry.frame : 0, 'left', LANE_DEFS[0].z, LB_FLOOR);
   drawDoorIn3D(g, LB_DOOR_BOSS, lbBoss.frame, 'right', LANE_DEFS[0].z, LB_FLOOR);
 
   if (p.vis && !p.dead) drawRushContactShadow(g, p.x, p.y, pz, activeLane, 22);
@@ -471,10 +471,15 @@ export function drawHall() {
     });
   }
 
-  // Portas Boss Roxas nas extremidades do corredor 3D
-  const leftFrame = ph == 'open' ? lbBoss.frame : hallLeftDoor.frame;
+  // Portas 2.5D nas extremidades:
+  // Enquanto ainda estamos no quadro da Leaderboard (inLB), a porta DIREITA permanece ABERTA (16)
+  // para o personagem atravessar sem reiniciar/fechar na cara dele!
+  // Assim que a câmera entra no Corredor (!inLB), a porta ESQUERDA mostra hallLeftDoor (16 -> 0 fechando atrás dele)
+  // e a porta DIREITA mostra hallBossDoor (0 -> 16 abrindo rumo ao Boss).
+  const leftFrame = inLB ? 0 : (ph == 'open' ? lbBoss.frame : hallLeftDoor.frame);
+  const rightFrame = inLB ? 16 : hallBossDoor.frame;
   drawDoorIn3D(g, LB_DOOR_BOSS, leftFrame, 'left', LANE_DEFS[0].z, HALL_FLOOR);
-  drawDoorIn3D(g, LB_DOOR_BOSS, hallBossDoor.frame, 'right', LANE_DEFS[0].z, bossDoorFloorY());
+  drawDoorIn3D(g, LB_DOOR_BOSS, rightFrame, 'right', LANE_DEFS[0].z, bossDoorFloorY());
 
   // Jogador, sombra 3D e Orbby
   if (p.vis && !p.dead) drawRushContactShadow(g, localPx, p.y, laneZ, activeLane, 22);

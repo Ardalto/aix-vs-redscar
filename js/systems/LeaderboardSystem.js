@@ -94,7 +94,7 @@ function loadProfile() {
     const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
     if (raw) {
       const p = JSON.parse(raw);
-      if (p && typeof p.name === 'string' && p.name.length >= 3) {
+      if (p && typeof p.name === 'string' && p.name.length >= 1) {
         playerProfile = { name: sanitizePlayerName(p.name), id: p.id || p.name };
         return;
       }
@@ -118,7 +118,7 @@ export function getPlayerProfile() {
 
 export function setPlayerName(name) {
   const clean = sanitizePlayerName(name);
-  const finalName = clean.length >= 3 ? clean : generateRandomPlayerName();
+  const finalName = clean.length >= 1 ? clean : generateRandomPlayerName();
   playerProfile = { name: finalName, id: playerProfile.id || finalName };
   saveProfile();
   return playerProfile;

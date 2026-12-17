@@ -9,7 +9,7 @@ export const AU = (() => {
   const SR = 22050;
   const SD = {};
   const B = {};
-  const C = { master: 0.7, tone: 1, music: 0.35 };
+  const C = { master: 0.09, tone: 1, music: 0.12 };
   const LP = {};
   let ctx;
   let bus;

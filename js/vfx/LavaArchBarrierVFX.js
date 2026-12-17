@@ -102,6 +102,7 @@ export class LavaArchBarrierVFX {
     this.fireSparks = [];
     this.smokePuffs = [];
     this.groundCracks = [];
+    this._renderSkipTick = 0;
   }
 
   isActive() {
@@ -616,6 +617,14 @@ export class LavaArchBarrierVFX {
       sm.y += sm.vy * dt;
       sm.size += 3.5 * dt;
     }
+
+    // Tetos de segurança para impedir acúmulo de partículas vulcânicas em aparelhos fracos
+    if (this.flameTongues.length > 28) this.flameTongues.splice(0, this.flameTongues.length - 28);
+    if (this.fireSparks.length > 36) this.fireSparks.splice(0, this.fireSparks.length - 36);
+    if (this.smokePuffs.length > 20) this.smokePuffs.splice(0, this.smokePuffs.length - 20);
+    if (this.lavaDrips.length > 20) this.lavaDrips.splice(0, this.lavaDrips.length - 20);
+    if (this.groundDebris.length > 26) this.groundDebris.splice(0, this.groundDebris.length - 26);
+    if (this.piledGroundPieces.length > 22) this.piledGroundPieces.splice(0, this.piledGroundPieces.length - 22);
   }
 
   _drawPiece(c, piece, px, py) {

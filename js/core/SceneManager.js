@@ -6,7 +6,7 @@
 import { G } from './GameState.js';
 import { AU, sfx } from './AudioEngine.js';
 import { useSize } from './ViewportManager.js';
-import { openCfg, $$ } from './ConfigManager.js';
+import { openCfg, CFG, $$ } from './ConfigManager.js';
 import { EventBus, EVENTS } from './EventBus.js';
 import { PokiAdapter } from '../platform/PokiAdapter.js';
 import { setRushCalibVisible } from './RushStage3D.js';
@@ -25,8 +25,146 @@ export function setSceneHooks(hooks) {
   _hooks = Object.assign(_hooks, hooks);
 }
 
+export function closeMobileDrawer() {
+  const btn = $$('mob-menu-btn');
+  const drw = $$('mob-menu-drawer');
+  if (btn) { btn.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); }
+  if (drw) { drw.classList.remove('open'); drw.setAttribute('aria-hidden', 'true'); }
+}
+
+let _confirmWasPaused = false;
+let _confirmChoice = 1; // 0 = SIM, 1 = NÃO
+const _confirmPadPrev = { lt: false, rt: false, ok: false, bk: false };
+
+function syncConfirmModalButtons() {
+  const yes = $$('cm-yes');
+  const no = $$('cm-no');
+  if (yes) yes.classList.toggle('on', _confirmChoice === 0);
+  if (no) no.classList.toggle('on', _confirmChoice === 1);
+}
+
+export function isConfirmMenuOpen() {
+  return !!G.confirmMenuOpen;
+}
+
+export function closeConfirmMenu(resumePause = true) {
+  const modal = $$('confirm-menu-modal');
+  if (modal) {
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+  if (G.confirmMenuOpen) {
+    G.confirmMenuOpen = false;
+    if (resumePause && G.scene === 'play') {
+      G.paused = _confirmWasPaused;
+      AU.duck(G.paused);
+    }
+  }
+}
+
+export function requestReturnToMenu() {
+  closeMobileDrawer();
+  if (G.scene !== 'play') {
+    toMenu();
+    return;
+  }
+  if (G.confirmMenuOpen) {
+    closeConfirmMenu(true);
+    return;
+  }
+  const modal = $$('confirm-menu-modal');
+  if (!modal) {
+    toMenu();
+    return;
+  }
+  const en = CFG.lang === 'en';
+  if ($$('cm-title')) $$('cm-title').textContent = en ? 'RETURN TO MAIN MENU?' : 'VOLTAR AO MENU INICIAL?';
+  if ($$('cm-sub')) $$('cm-sub').textContent = en ? 'Current battle progress will be lost.' : 'O progresso da luta atual será perdido.';
+  if ($$('cm-yes')) $$('cm-yes').textContent = en ? 'YES' : 'SIM';
+  if ($$('cm-no')) $$('cm-no').textContent = en ? 'NO' : 'NÃO';
+  _confirmWasPaused = !!G.paused;
+  _confirmChoice = 1;
+  G.confirmMenuOpen = true;
+  G.paused = true;
+  AU.duck(true);
+  for (const k in G.K) G.K[k] = 0;
+  syncConfirmModalButtons();
+  modal.classList.add('open');
+  modal.setAttribute('aria-hidden', 'false');
+  sfx('mnav', 1.1);
+}
+
+export function confirmMenuKey(e) {
+  if (!G.confirmMenuOpen) return false;
+  e.preventDefault();
+  if (e.repeat) return true;
+  const c = e.code;
+  if (c === 'ArrowLeft' || c === 'KeyA' || c === 'ArrowRight' || c === 'KeyD') {
+    _confirmChoice = 1 - _confirmChoice;
+    syncConfirmModalButtons();
+    sfx('mnav');
+  } else if (c === 'Escape' || c === 'Backspace') {
+    sfx('mnav', 0.85);
+    closeConfirmMenu(true);
+  } else if (c === 'Enter' || c === 'Space' || c === 'KeyZ') {
+    if (_confirmChoice === 0) {
+      sfx('mok');
+      closeConfirmMenu(false);
+      toMenu();
+    } else {
+      sfx('mnav', 0.85);
+      closeConfirmMenu(true);
+    }
+  }
+  return true;
+}
+
+export function confirmMenuPad(gp, B, dirs) {
+  if (!G.confirmMenuOpen || !gp) return false;
+  const lt = !!(dirs && dirs.L);
+  const rt = !!(dirs && dirs.R);
+  const ok = !!(B(0) || B(9));
+  const bk = !!(B(1) || B(8));
+  if ((lt && !_confirmPadPrev.lt) || (rt && !_confirmPadPrev.rt)) {
+    _confirmChoice = 1 - _confirmChoice;
+    syncConfirmModalButtons();
+    sfx('mnav');
+  }
+  if (bk && !_confirmPadPrev.bk) {
+    sfx('mnav', 0.85);
+    closeConfirmMenu(true);
+  } else if (ok && !_confirmPadPrev.ok) {
+    if (_confirmChoice === 0) {
+      sfx('mok');
+      closeConfirmMenu(false);
+      toMenu();
+    } else {
+      sfx('mnav', 0.85);
+      closeConfirmMenu(true);
+    }
+  }
+  _confirmPadPrev.lt = lt;
+  _confirmPadPrev.rt = rt;
+  _confirmPadPrev.ok = ok;
+  _confirmPadPrev.bk = bk;
+  return true;
+}
+
+export function initConfirmMenuUI() {
+  const yes = $$('cm-yes');
+  const no = $$('cm-no');
+  const modal = $$('confirm-menu-modal');
+  if (yes) yes.onclick = () => { sfx('mok'); closeConfirmMenu(false); toMenu(); };
+  if (no) no.onclick = () => { sfx('mnav', 0.85); closeConfirmMenu(true); };
+  if (modal) modal.onclick = (e) => {
+    if (e.target === modal) { sfx('mnav', 0.85); closeConfirmMenu(true); }
+  };
+}
+
 export function show(nextScene) {
   if (typeof nextScene === 'string') G.scene = nextScene;
+  closeMobileDrawer();
+  closeConfirmMenu(false);
   useSize(G.scene == 'play');
   document.body.classList.toggle('menu', G.scene == 'title');
   const menuEl = $$('menu');
@@ -35,7 +173,7 @@ export function show(nextScene) {
   if (menuEl) menuEl.style.display = G.scene == 'play' ? 'none' : 'flex';
   if (m1) m1.style.display = G.scene == 'title' ? 'flex' : 'none';
   if (m2) m2.style.display = G.scene == 'help' ? 'flex' : 'none';
-  setRushCalibVisible(G.scene === 'play');
+  setRushCalibVisible(G.scene === 'play' && !!G.devMode);
   if (_hooks.labShow) _hooks.labShow();
 }
 
@@ -81,6 +219,8 @@ export function fight() {
 
 export function toMenu() {
   const wasPlaying = G.scene == 'play';
+  closeMobileDrawer();
+  closeConfirmMenu(false);
   G.scene = 'title';
   G.paused = false;
   G.shopOpen = false;

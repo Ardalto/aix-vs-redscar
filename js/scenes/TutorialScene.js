@@ -194,6 +194,7 @@ export function startTutorial() {
     movedR: false,
     jumped: false,
     prevDj: 1,
+    entryDoor: { frame: 16, mode: 'closing', tick: 0 },
     door: { frame: 0, mode: 'closed', tick: 0 },
     exiting: false,
     exitTick: 0,
@@ -219,9 +220,10 @@ export function enterLeaderboardFromTutorial() {
   const { p } = G;
   p.x = -14;
   p.y = LB_FLOOR;
-  p.vx = 0; p.vy = 0; p.on = 1; p.f = 1;
+  p.vx = 2.25; p.vy = 0; p.on = 1; p.f = 1;
   p.lane = 0; p.targetLane = 0; p.z = getLaneZ(0); p.laneTimer = 0;
-  p.dash = 0; p.charge = 0; p.tpt = 152; p.vis = 1; p.ra = 0;
+  p.dash = 0; p.charge = 0; p.tpt = 152; p.vis = 1;
+  p.ra = Math.max(4, p.ra | 0);
   G.sc = [];
   for (let i = 0; i < 7; i++) G.sc.push({ x: p.x, y: p.y - 20, px: p.x, py: p.y - 20 });
 }
@@ -285,11 +287,18 @@ export function updateTutorial() {
     return;
   }
 
-  // Avança animação da porta de saída quando liberada
+  // Porta esquerda de entrada do Tutorial fecha suavemente (16 -> 0 a 8 FPS)
+  if (t.entryDoor && t.entryDoor.mode === 'closing') {
+    t.entryDoor.tick++;
+    t.entryDoor.frame = Math.max(0, 16 - Math.floor((t.entryDoor.tick * 8) / 60));
+    if (t.entryDoor.frame <= 0) { t.entryDoor.frame = 0; t.entryDoor.mode = 'closed'; }
+  }
+
+  // Avança animação da porta 2.5D de saída (17 frames 0..16 a 8 FPS) sem reiniciar
   if (t.door.mode === 'opening') {
     t.door.tick++;
-    t.door.frame = Math.min(29, t.door.tick);
-    if (t.door.frame >= 29) t.door.mode = 'open';
+    t.door.frame = Math.min(16, Math.floor((t.door.tick * 8) / 60));
+    if (t.door.frame >= 16) { t.door.frame = 16; t.door.mode = 'open'; }
   }
 
   // Move Orbby suavemente para o ponto de foco da etapa atual
@@ -561,9 +570,11 @@ export function drawTutorial() {
   }
   drawIndividualShotsIn3D(g, spr, dot, 1, 0);
 
-  // 3. RUA 1 (Frente): plataformas, drone holográfico, porta comum direita e jogador se na frente
+  // 3. RUA 1 (Frente): plataformas, drone holográfico, portas 2.5D esquerda (entrada) e direita (saída)
+  const LB_DOOR_25D = AssetLoader.getImage('doorBossPurple');
   drawRushPlatformsForLane(g, G.plats, 0, activeLane);
-  drawDoorIn3D(g, LB_DOOR_COMMON, tut.door.frame, 'right', LANE_DEFS[0].z, TUT_FLOOR);
+  drawDoorIn3D(g, LB_DOOR_25D, tut.entryDoor ? tut.entryDoor.frame : 0, 'left', LANE_DEFS[0].z, TUT_FLOOR);
+  drawDoorIn3D(g, LB_DOOR_25D, tut.door.frame, 'right', LANE_DEFS[0].z, TUT_FLOOR);
 
   if (!tInBack) {
     withLogicalPlaneIn3D(g, tut.target.x, tut.target.y, tz, () => drawTrainingDrone(tut));

@@ -169,96 +169,64 @@ export function drawContinueModalHD(g) {
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
 
-  // Fundo dramático escurecido com vinheta carmesim
-  g.fillStyle = `rgba(4, 3, 10, ${(0.76 * ease).toFixed(3)})`;
-  g.fillRect(0, 0, hdW, hdH);
-
-  const vig = g.createRadialGradient(hdW * 0.5, hdH * 0.5, hdH * 0.12, hdW * 0.5, hdH * 0.5, hdW * 0.65);
-  vig.addColorStop(0, 'rgba(120, 10, 24, 0.10)');
-  vig.addColorStop(1, 'rgba(90, 6, 16, 0.45)');
-  g.fillStyle = vig;
-  g.fillRect(0, 0, hdW, hdH);
-
-  // Painel central chanfrado
-  const pw = Math.min(580, hdW - 48);
-  const ph = 370;
-  const px = (hdW - pw) * 0.5;
-  const py = (hdH - ph) * 0.5 + (1 - ease) * 28;
-  const cut = 20;
+  // Sem fundo opaco e sem borda laranja/vermelha — elementos flutuando diretamente sobre a arena
+  const pw = Math.min(540, hdW - 48);
+  const ph = 330;
+  const floatY = Math.sin(t * 0.055) * 5;
+  const py = (hdH - ph) * 0.5 + (1 - ease) * 24 + floatY;
 
   g.globalAlpha = ease;
-  g.beginPath();
-  g.moveTo(px + cut, py);
-  g.lineTo(px + pw - cut, py);
-  g.lineTo(px + pw, py + cut);
-  g.lineTo(px + pw, py + ph - cut);
-  g.lineTo(px + pw - cut, py + ph);
-  g.lineTo(px + cut, py + ph);
-  g.lineTo(px, py + ph - cut);
-  g.lineTo(px, py + cut);
-  g.closePath();
 
-  const panelGrad = g.createLinearGradient(px, py, px, py + ph);
-  panelGrad.addColorStop(0, 'rgba(18, 10, 24, 0.96)');
-  panelGrad.addColorStop(0.55, 'rgba(10, 14, 28, 0.96)');
-  panelGrad.addColorStop(1, 'rgba(18, 8, 20, 0.96)');
-  g.fillStyle = panelGrad;
-  g.fill();
-  g.lineWidth = 2.5;
-  g.strokeStyle = '#ff3b4e';
-  g.stroke();
-
-  // Linha técnica superior + brilho
-  g.fillStyle = 'rgba(255, 59, 78, 0.22)';
-  g.fillRect(px + 22, py + 76, pw - 44, 2);
-
-  // Título CONTINUE?
+  // Título CONTINUE? flutuante com sombra suave
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.font = '700 44px AixPixel, "Segoe UI", monospace';
-  g.fillStyle = 'rgba(255, 42, 66, 0.55)';
-  g.fillText('CONTINUE?', hdW * 0.5 + 3, py + 44 + 3);
+  g.font = '700 42px AixPixel, "Segoe UI", monospace';
+  g.shadowColor = 'rgba(0, 0, 0, 0.85)';
+  g.shadowBlur = 14;
+  g.fillStyle = 'rgba(0, 0, 0, 0.58)';
+  g.fillText('CONTINUE?', hdW * 0.5 + 3, py + 42 + 3);
   g.fillStyle = '#ffffff';
-  g.fillText('CONTINUE?', hdW * 0.5, py + 44);
+  g.fillText('CONTINUE?', hdW * 0.5, py + 42);
 
   // Subtítulo de vidas
-  g.font = '700 15px AixPixel, "Segoe UI", monospace';
-  g.fillStyle = '#fca5a5';
+  g.font = '700 14px AixPixel, "Segoe UI", monospace';
+  g.fillStyle = '#e2f2ff';
   g.fillText(
     en ? `REMAINING LIVES: ${lives} / ${maxLives}` : `VIDAS RESTANTES: ${lives} / ${maxLives}`,
     hdW * 0.5,
-    py + 104
+    py + 88
   );
 
-  // 3 ícones de vida usando o PNG da cabeça do personagem (head_aix.png / head_aiz.png)
-  const iconSize = 72;
-  const gap = 36;
+  // 3 ícones de vida flutuantes usando o PNG da cabeça do personagem (head_aix.png / head_aiz.png)
+  const iconSize = 68;
+  const gap = 34;
   const totalW = maxLives * iconSize + (maxLives - 1) * gap;
   const startX = hdW * 0.5 - totalW * 0.5;
-  const iconY = py + 130;
+  const iconY = py + 114;
 
   for (let i = 0; i < maxLives; i++) {
     const alive = i < lives;
     const ix = startX + i * (iconSize + gap);
-    const bob = alive ? Math.sin(t * 0.09 + i * 0.9) * 3 : 0;
+    const bob = alive ? Math.sin(t * 0.09 + i * 0.9) * 4 : 0;
     const cx = ix + iconSize * 0.5;
     const cy = iconY + iconSize * 0.5 + bob;
 
     g.save();
-    // Aura circular por trás do PNG da cabeça
+    g.shadowColor = alive ? accentGlow : 'rgba(0,0,0,0.6)';
+    g.shadowBlur = alive ? 18 : 6;
     g.beginPath();
-    g.arc(cx, cy, iconSize * 0.5 + 6, 0, Math.PI * 2);
+    g.arc(cx, cy, iconSize * 0.5 + 5, 0, Math.PI * 2);
     if (alive) {
-      g.fillStyle = accentGlow;
+      g.fillStyle = 'rgba(8, 16, 32, 0.32)';
       g.fill();
-      g.lineWidth = 2.5;
+      g.lineWidth = 2;
       g.strokeStyle = accent;
       g.stroke();
     } else {
-      g.fillStyle = 'rgba(24, 24, 34, 0.72)';
+      g.fillStyle = 'rgba(18, 22, 34, 0.35)';
       g.fill();
-      g.lineWidth = 2;
-      g.strokeStyle = 'rgba(120, 130, 150, 0.35)';
+      g.lineWidth = 1.5;
+      g.strokeStyle = 'rgba(148, 163, 184, 0.35)';
       g.stroke();
     }
 
@@ -270,14 +238,13 @@ export function drawContinueModalHD(g) {
     } else {
       g.fillStyle = alive ? accent : '#475569';
       g.beginPath();
-      g.arc(cx, cy, 24, 0, Math.PI * 2);
+      g.arc(cx, cy, 22, 0, Math.PI * 2);
       g.fill();
     }
 
-    // Marca de vida já gasta
     if (!alive) {
-      g.strokeStyle = 'rgba(255, 68, 88, 0.85)';
-      g.lineWidth = 4;
+      g.strokeStyle = 'rgba(255, 82, 102, 0.82)';
+      g.lineWidth = 3.5;
       g.beginPath();
       g.moveTo(ix + 14, iconY + 14);
       g.lineTo(ix + iconSize - 14, iconY + iconSize - 14);
@@ -288,25 +255,25 @@ export function drawContinueModalHD(g) {
     g.restore();
   }
 
-  // Aviso de retorno direto para a sala do chefe
-  g.font = '400 13px "Segoe UI", system-ui, sans-serif';
-  g.fillStyle = '#cbd5e1';
+  // Aviso discreto de retorno direto para a sala do chefe
+  g.font = '600 12px "Segoe UI", system-ui, sans-serif';
+  g.fillStyle = '#e2e8f0';
   g.fillText(
     en
       ? 'Continuing restarts directly inside RedScar\'s Boss Arena'
       : 'Ao continuar, você reinicia direto na sala do chefe RedScar',
     hdW * 0.5,
-    py + 228
+    py + 206
   );
 
-  // Botões CONTINUAR / DESISTIR
+  // Botões flutuantes menores (texto reduzido)
   _btnRects = [];
-  const btnW = Math.min(220, (pw - 76) * 0.5);
-  const btnH = 54;
-  const btnGap = 24;
+  const btnW = Math.min(176, (pw - 64) * 0.5);
+  const btnH = 40;
+  const btnGap = 22;
   const bx0 = hdW * 0.5 - btnW - btnGap * 0.5;
   const bx1 = hdW * 0.5 + btnGap * 0.5;
-  const by = py + 258;
+  const by = py + 232;
 
   const buttons = [
     {
@@ -314,49 +281,52 @@ export function drawContinueModalHD(g) {
       x: bx0,
       label: en ? 'CONTINUE' : 'CONTINUAR',
       borderOn: '#58f09c',
-      bgOn: 'rgba(14, 72, 58, 0.92)',
-      txtOn: '#e6fff2',
+      bgOn: 'rgba(12, 64, 52, 0.62)',
+      txtOn: '#ecfff5',
     },
     {
       choice: 1,
       x: bx1,
       label: en ? 'GIVE UP' : 'DESISTIR',
-      borderOn: '#ff5266',
-      bgOn: 'rgba(92, 18, 30, 0.92)',
-      txtOn: '#ffe4e8',
+      borderOn: '#94a3b8',
+      bgOn: 'rgba(30, 41, 59, 0.62)',
+      txtOn: '#f1f5f9',
     },
   ];
 
   for (const b of buttons) {
     const sel = (G.continueModal.choice | 0) === b.choice;
     const pulse = sel ? 0.5 + 0.5 * Math.sin(t * 0.16) : 0;
+    const bFloat = sel ? -2 : 0;
     g.save();
-    g.fillStyle = sel ? b.bgOn : 'rgba(12, 20, 36, 0.88)';
-    g.fillRect(b.x, by, btnW, btnH);
-    g.lineWidth = sel ? 3 : 1.5;
-    g.strokeStyle = sel ? b.borderOn : 'rgba(100, 130, 165, 0.45)';
-    g.strokeRect(b.x, by, btnW, btnH);
+    g.shadowColor = sel ? 'rgba(0, 0, 0, 0.72)' : 'rgba(0, 0, 0, 0.45)';
+    g.shadowBlur = sel ? 14 : 8;
+    g.fillStyle = sel ? b.bgOn : 'rgba(8, 16, 30, 0.36)';
+    g.fillRect(b.x, by + bFloat, btnW, btnH);
+    g.lineWidth = sel ? 2 : 1;
+    g.strokeStyle = sel ? b.borderOn : 'rgba(203, 213, 225, 0.38)';
+    g.strokeRect(b.x, by + bFloat, btnW, btnH);
     if (sel) {
-      g.fillStyle = `rgba(255, 255, 255, ${(0.06 + pulse * 0.08).toFixed(3)})`;
-      g.fillRect(b.x + 2, by + 2, btnW - 4, btnH - 4);
+      g.fillStyle = `rgba(255, 255, 255, ${(0.05 + pulse * 0.07).toFixed(3)})`;
+      g.fillRect(b.x + 2, by + bFloat + 2, btnW - 4, btnH - 4);
     }
-    g.font = '700 18px AixPixel, "Segoe UI", monospace';
-    g.fillStyle = sel ? b.txtOn : '#94a3b8';
-    g.fillText((sel ? '▶ ' : '') + b.label, b.x + btnW * 0.5, by + btnH * 0.5 + 1);
+    g.font = '700 13px AixPixel, "Segoe UI", monospace';
+    g.fillStyle = sel ? b.txtOn : '#cbd5e1';
+    g.fillText((sel ? '▶ ' : '') + b.label, b.x + btnW * 0.5, by + bFloat + btnH * 0.5 + 1);
     g.restore();
 
-    _btnRects.push({ choice: b.choice, x: b.x, y: by, w: btnW, h: btnH });
+    _btnRects.push({ choice: b.choice, x: b.x, y: by + bFloat, w: btnW, h: btnH });
   }
 
   // Dica de controles
-  g.font = '600 13px "Segoe UI", system-ui, sans-serif';
-  g.fillStyle = 'rgba(203, 213, 225, 0.92)';
+  g.font = '600 11px "Segoe UI", system-ui, sans-serif';
+  g.fillStyle = 'rgba(226, 232, 240, 0.85)';
   g.fillText(
     en
       ? '← / → Select  •  Enter / Click Confirm'
       : '← / → Selecionar  •  Enter / Clique Confirmar',
     hdW * 0.5,
-    py + ph - 22
+    py + 292
   );
 
   g.restore();

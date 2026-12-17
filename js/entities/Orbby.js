@@ -23,30 +23,49 @@ export function doorStart() {
 
 export function updateLBDoors() {
   const { lbEntry, lbBoss, door } = G;
+  // Porta 2.5D de 17 frames (0..16) animada a 8 FPS exatos (Porta2-5D.txt)
+  const step8fps = 8 / 60;
+
   if (lbEntry.active) {
-    lbEntry.tick++;
     if (lbEntry.mode == 'open') {
-      lbEntry.frame = Math.min(29, lbEntry.tick);
-      if (lbEntry.frame >= 29) { lbEntry.mode = 'hold'; lbEntry.tick = 0; }
+      lbEntry.tick++;
+      lbEntry.frame = Math.min(16, Math.floor(lbEntry.tick * step8fps));
+      if (lbEntry.frame >= 16) { lbEntry.mode = 'hold'; lbEntry.tick = 0; }
     } else if (lbEntry.mode == 'hold') {
-      if (lbEntry.tick >= 12) { lbEntry.mode = 'close'; lbEntry.tick = 0; }
+      // Mantém aberta enquanto o jogador termina de atravessar a porta (G.rin)
+      lbEntry.frame = 16;
+      if (!G.rin) {
+        lbEntry.tick++;
+        if (lbEntry.tick >= 10) { lbEntry.mode = 'close'; lbEntry.tick = 0; }
+      }
     } else if (lbEntry.mode == 'close') {
-      lbEntry.frame = Math.max(0, 29 - lbEntry.tick);
-      if (lbEntry.frame <= 0) { lbEntry.active = 0; lbEntry.mode = 'closed'; }
+      lbEntry.tick++;
+      lbEntry.frame = Math.max(0, 16 - Math.floor(lbEntry.tick * step8fps));
+      if (lbEntry.frame <= 0) { lbEntry.active = 0; lbEntry.mode = 'closed'; lbEntry.frame = 0; }
     }
   }
 
   if (lbBoss.mode == 'opening') {
     lbBoss.tick++;
-    lbBoss.frame = Math.min(16, 10 + Math.floor(lbBoss.tick / 3));
-    if (lbBoss.frame >= 16) { lbBoss.mode = 'hold'; lbBoss.tick = 0; door.o = 1; }
+    lbBoss.frame = Math.min(16, Math.floor(lbBoss.tick * step8fps));
+    if (lbBoss.frame >= 16) {
+      lbBoss.frame = 16;
+      lbBoss.mode = 'hold';
+      lbBoss.tick = 0;
+      door.o = 1;
+    }
   } else if (lbBoss.mode == 'hold') {
+    lbBoss.frame = 16;
     lbBoss.tick++;
-    if (lbBoss.tick >= 120) { lbBoss.mode = 'closing'; lbBoss.tick = 0; }
+    // Nunca fecha/reinicia enquanto a sequência de entrada pela porta está ativa!
+    if (G.ph !== 'open' && lbBoss.tick >= 140) {
+      lbBoss.mode = 'closing';
+      lbBoss.tick = 0;
+    }
   } else if (lbBoss.mode == 'closing') {
     lbBoss.tick++;
-    lbBoss.frame = Math.max(0, 16 - Math.floor(lbBoss.tick / 3));
-    if (lbBoss.frame <= 0) { lbBoss.mode = 'closed'; lbBoss.tick = 0; door.o = 0; }
+    lbBoss.frame = Math.max(0, 16 - Math.floor(lbBoss.tick * step8fps));
+    if (lbBoss.frame <= 0) { lbBoss.mode = 'closed'; lbBoss.tick = 0; lbBoss.frame = 0; door.o = 0; }
   }
 }
 
@@ -74,17 +93,21 @@ export function cutStep() {
     }
   } else if (o.s == 'cab') {
     o.fi = Math.min(34, 12 + (o.t >> 2));
-    // A câmera permanece na Leaderboard durante a animação de Orbby e a abertura da porta.
+    // A câmera permanece na Leaderboard durante a animação de Orbby e a abertura completa (0..16 a 8fps) da porta.
     if (o.t == 24) sfx('ozip');
     if (o.t >= 28 && o.t <= 44 && o.t % 8 == 0) sfx('odata');
-    if (o.t == 52) sfx('oconn');
-    if (o.t == 60) {
-      G.lbBoss.mode = 'opening';
-      G.lbBoss.tick = 0;
-      sfx('door');
-      G.shake = 3;
+    if (o.t == 52) {
+      sfx('oconn');
+      // Inicia a abertura completa da porta 2.5D (frames 0..16 a 8fps) sem pular nem reiniciar
+      if (G.lbBoss.mode === 'closed') {
+        G.lbBoss.mode = 'opening';
+        G.lbBoss.tick = 0;
+        G.lbBoss.frame = 0;
+        sfx('door');
+        G.shake = 3;
+      }
     }
-    // Frames 33-34 são a dissipação final do sprite; não interrompe a animação ao abrir a porta.
+    // Frames 33-34 são a dissipação final do sprite; mantém porta abrindo até frame 16.
     if (o.t >= 92) {
       G.orb = null;
       G.lbOrbSequenceDone = 1;
