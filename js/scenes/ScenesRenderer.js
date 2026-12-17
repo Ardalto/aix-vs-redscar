@@ -481,14 +481,33 @@ export function drawHall() {
   drawDoorIn3D(g, LB_DOOR_BOSS, leftFrame, 'left', LANE_DEFS[0].z, HALL_FLOOR);
   drawDoorIn3D(g, LB_DOOR_BOSS, rightFrame, 'right', LANE_DEFS[0].z, bossDoorFloorY());
 
-  // Jogador, sombra 3D e Orbby
-  if (p.vis && !p.dead) drawRushContactShadow(g, localPx, p.y, laneZ, activeLane, 22);
-  withLogicalPlaneIn3D(g, localPx, p.y, laneZ, () => {
+  // Jogador, sombra 3D e Orbby (com entrada/saída suave pelo vão do portal 2.5D)
+  let portalAlpha = 1;
+  if (G.hallEntryWalk) {
+    if (inLB && p.x > LB_RIGHT - 4) {
+      portalAlpha = Math.max(0, 1 - (p.x - (LB_RIGHT - 4)) / 18);
+    } else if (!inLB && p.x < W + 18) {
+      portalAlpha = Math.max(0, Math.min(1, (p.x - (W + 2)) / 14));
+    }
+  } else if (G.hallBossSeq && G.hallBossSeq.mode === 'enter' && p.x > 2 * W - 16) {
+    portalAlpha = Math.max(0, 1 - (p.x - (2 * W - 16)) / 26);
+  }
+
+  if (p.vis && !p.dead && portalAlpha > 0.05) {
     g.save();
-    g.translate(-hallCamX, 0);
-    drawX();
+    g.globalAlpha = portalAlpha;
+    drawRushContactShadow(g, localPx, p.y, laneZ, activeLane, 22);
     g.restore();
-  });
+  }
+  if (portalAlpha > 0.02) {
+    withLogicalPlaneIn3D(g, localPx, p.y, laneZ, () => {
+      g.save();
+      g.globalAlpha = portalAlpha;
+      g.translate(-hallCamX, 0);
+      drawX();
+      g.restore();
+    });
+  }
   drawIndividualShotsIn3D(g, spr, dot, null, hallCamX);
   drawIndividualFxAndPartsIn3D(g, spr, dot, laneZ, hallCamX);
 

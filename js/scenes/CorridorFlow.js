@@ -9,7 +9,7 @@ import {
 import { CFG } from '../core/ConfigManager.js';
 import { AU, sfx } from '../core/AudioEngine.js';
 import { buildBoss } from './ScenesRenderer.js';
-import { getLaneZ } from '../core/RushStage3D.js';
+import { getLaneZ, RushStage, getStageBoxHalfW } from '../core/RushStage3D.js';
 import { markBossEncountered } from '../systems/ProgressionSystem.js';
 
 export function enterHallFromLB() {
@@ -35,8 +35,8 @@ export function enterHallFromLB() {
   G.orb = null;
 
   const { p } = G;
-  p.x = Math.min(p.x, LB_RIGHT - 6);
-  p.y = HALL_FLOOR; p.vx = 2.2; p.vy = 0; p.on = 1; p.f = 1;
+  // Mantém a posição exata onde o jogador parou em frente à porta aberta (zero pulo/reinício!)
+  p.y = HALL_FLOOR; p.vx = 2.35; p.vy = 0; p.on = 1; p.f = 1;
   p.lane = 0; p.targetLane = 0; p.z = getLaneZ(0); p.laneTimer = 0;
   p.dash = 0; p.charge = 0; p.vis = 1;
   // Preserva a progressão de corrida contínua sem reiniciar a animação ao abrir a porta
@@ -152,25 +152,42 @@ export function updateHall() {
 
   if (G.hallEntryWalk) {
     p.y = HALL_FLOOR; p.vy = 0; p.on = 1; p.f = 1; p.dash = 0; p.charge = 0;
-    // Progressão contínua e suave ao atravessar a porta aberta (sem pausa/reinício)
-    const speed = G.hallEntryStage === 2 && G.hallEntryStopX > p.x
-      ? Math.max(1.2, Math.min(2.35, (G.hallEntryStopX - p.x) * 0.22 + 0.8))
-      : 2.35;
+    const speed = 2.4;
     p.vx = speed;
     p.wt += 0.3;
     p.ra = Math.max(4, (p.ra | 0) + 1);
     p.x += speed;
     G.hallEntryTick++;
+
     if (G.hallEntryStage == 0) {
-      if (p.x >= W + 14) { G.hallEntryStage = 1; G.hallEntryPanTick = 0; G.hallEntryStartCam = G.hallCamX; }
-    } else if (G.hallEntryStage == 1) {
-      G.hallEntryPanTick++;
-      const u = Math.min(1, G.hallEntryPanTick / 28);
-      const easeOut = 1 - Math.pow(1 - u, 2);
-      G.hallCamX = G.hallEntryStartCam + (W - G.hallEntryStartCam) * easeOut;
-      if (u >= 1) { G.hallEntryStage = 2; G.hallEntryStopX = p.x + 16; }
-    } else if (G.hallEntryStage == 2 && p.x >= G.hallEntryStopX) {
-      p.x = Math.max(W + PLAYER_HALF_W + 18, G.hallEntryStopX); p.vx = 0; p.ra = 0; G.hallCamX = W; G.hallEntryWalk = 0; G.hallEntryStage = 0;
+      // Fase 0: personagem atravessa diretamente a porta direita ABERTA da Leaderboard (hallCamX fixo em 0, zero ré!)
+      G.hallCamX = 0;
+      if (p.x >= LB_RIGHT + 14) {
+        // Corte limpo para o Corredor: personagem surge saindo de dentro da porta esquerda aberta!
+        G.hallEntryStage = 1;
+        G.hallCamX = W;
+        p.x = W + 2;
+        G.hallLeftDoor = { frame: 16, mode: 'hold', tick: 0 };
+        G.fw = Math.max(G.fw, 0.22);
+        G.sc = [];
+        for (let i = 0; i < 7; i++) G.sc.push({ x: p.x, y: p.y - 20, px: p.x, py: p.y - 20 });
+        if (RushStage && RushStage.cam) {
+          const halfW = getStageBoxHalfW('hall');
+          RushStage.cam.x = -halfW + 260;
+          RushStage.cam.targetX = RushStage.cam.x;
+        }
+      }
+    } else {
+      // Fase 1: personagem entra continuamente pela porta esquerda do Corredor até posição livre
+      G.hallCamX = W;
+      const targetX = W + PLAYER_HALF_W + 40;
+      if (p.x >= targetX) {
+        p.x = targetX;
+        p.vx = 0;
+        p.ra = 0;
+        G.hallEntryWalk = 0;
+        G.hallEntryStage = 0;
+      }
     }
     return;
   }
@@ -270,12 +287,12 @@ export function updateHall() {
   }
 
   if (G.hallBossSeq.mode == 'enter') {
-    p.vx = 2.35; p.f = 1; p.wt += 0.3; p.ra = Math.max(4, (p.ra | 0) + 1); p.x += 2.35; p.y = HALL_FLOOR; p.vy = 0; p.on = 1;
+    p.vx = 2.4; p.f = 1; p.wt += 0.3; p.ra = Math.max(4, (p.ra | 0) + 1); p.x += 2.4; p.y = HALL_FLOOR; p.vy = 0; p.on = 1;
     p.lane = 0; p.targetLane = 0; p.z = getLaneZ(0);
     G.hallCamX = W;
     G.hallBossDoor.frame = 16;
-    G.hallArenaReveal = Math.min(1, G.hallArenaReveal + 1 / 36);
-    if (p.x >= 2 * W + 24 && G.hallArenaReveal >= 1) finishHallBossEntry();
+    G.hallArenaReveal = Math.min(1, G.hallArenaReveal + 1 / 24);
+    if (p.x >= 2 * W + 14) finishHallBossEntry();
     return;
   }
 

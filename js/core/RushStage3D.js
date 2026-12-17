@@ -339,6 +339,18 @@ export function getRoomPlayBounds(ph = G.ph) {
     };
   }
   if (ph === 'hall') {
+    // Enquanto o personagem ainda está saindo pela porta direita da Leaderboard (hallCamX < W/2),
+    // mantém exatamente os mesmos limites da Leaderboard para ZERO salto de posição ao iniciar a passagem!
+    if ((G.hallCamX || 0) < W * 0.5) {
+      return {
+        wallLeft: LB_LEFT,
+        wallRight: LB_RIGHT,
+        minX: LB_LEFT + PLAYER_HALF_W,
+        maxX: LB_RIGHT - PLAYER_HALF_W,
+        ceilY: LB_CEILING,
+        floorY: LB_FLOOR,
+      };
+    }
     return {
       wallLeft: 0,
       wallRight: W,
