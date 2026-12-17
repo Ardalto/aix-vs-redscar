@@ -1,0 +1,380 @@
+{
+  "schemaVersion": "3.0.0",
+  "updatedAt": "2026-12-16",
+  "project": "AIX vs REDSCAR — Project X Battle Rush",
+  "currentBuild": {
+    "versionName": "Beta Rush 3D PC e Celular (v3.0)",
+    "folder": "AIX_vs_REDSCAR_Beta_Rush_3D_PC_e_Celular",
+    "status": "current_official_version",
+    "releasedAt": "2026-12-16T16:44:00-03:00",
+    "defaultPort": 8082,
+    "jsModulesCount": 48,
+    "manifestAssetsCount": 41,
+    "diskAssetsCount": 49,
+    "totalFilesCount": 109,
+    "legacyFoldersPreserved": {
+      "web": { "port": 8080, "note": "Build 2D modular anterior (02/12/2026 — preservada intacta)" },
+      "beta": { "port": 8081, "note": "Ambiente Beta 2D anterior (05/12/2026 — preservada intacta)" },
+      "beta_rush": { "port": 8082, "note": "Build 3D intermediaria de 16/12/2026 11:37 (preservada intacta)" }
+    }
+  },
+  "storageKeys": {
+    "controlsAndOptions": "aixControles1",
+    "playerProfile": "aixPlayerProfile1",
+    "leaderboard": "aixLeaderboard1",
+    "progressionAndAttributes": "aixProgress1",
+    "playerRoomLayout": "aixPlayerRoom1"
+  },
+  "updateRegistry": [
+    { "id": "UPD-01", "title": "Teclado Inteligente Touch/Mobile/Gamepad no Cadastro", "phase": "Fase 1", "status": "implemented", "modules": ["js/scenes/MenuScene.js", "js/core/InputManager.js"] },
+    { "id": "UPD-02", "title": "Carga sem Disparo Inicial + Perfect Release (+15%)", "phase": "Fase 1", "status": "implemented", "modules": ["js/entities/Player.js", "js/scenes/GameplayScene.js"] },
+    { "id": "UPD-03", "title": "Full Charge Vermelho (#ff2a2a)", "phase": "Fase 1", "status": "implemented", "modules": ["js/entities/Player.js", "js/scenes/GameplayScene.js", "js/scenes/TutorialScene.js", "js/ui/CombatHUD.js"] },
+    { "id": "UPD-04", "title": "Rank Mundial no Rodape do Leaderboard + Ligas Clicaveis", "phase": "Fase 1", "status": "implemented", "modules": ["js/systems/LeaderboardSystem.js", "js/scenes/ScenesRenderer.js"] },
+    { "id": "UPD-05", "title": "Cancelamento e Reativacao Curta (~38px) na Entrada do Chefe", "phase": "Fase 1", "status": "implemented", "modules": ["js/scenes/CorridorFlow.js", "js/scenes/ScenesRenderer.js"] },
+    { "id": "UPD-06", "title": "Rank Temporal 1:30 SSS (-30s por Degrau) + HUD Ao Vivo", "phase": "Fase 1", "status": "implemented", "modules": ["js/systems/ProgressionSystem.js", "js/ui/CombatHUD.js"] },
+    { "id": "UPD-07", "title": "Pontuacao por 4 Dificuldades + No-Damage (+20%) + Fraqueza (+10%)", "phase": "Fase 1", "status": "implemented", "modules": ["js/core/GameState.js", "js/systems/ProgressionSystem.js"] },
+    { "id": "UPD-08", "title": "Bolsa / Inventario com 5 Abas (Tecla B/I + Botao HUD)", "phase": "Fase 2", "status": "implemented", "modules": ["js/ui/InventoryBagUI.js", "js/systems/ProgressionSystem.js"] },
+    { "id": "UPD-09", "title": "Fluxo Enxuto Pre-Boss: Leaderboard Room com Terminal Unificado Lab 2.0 -> Corredor -> Arena do Boss", "phase": "Fase 3 / Unificacao", "status": "implemented", "modules": ["js/ui/UpgradeShopUI.js", "js/ui/LabModalsUI.js", "js/scenes/ScenesRenderer.js", "js/scenes/GameplayScene.js", "js/scenes/LabRoomScene.js", "js/main.js"] },
+    { "id": "UPD-10", "title": "Portal Terminal Lab na Leaderboard -> Cena 3D Interativa do Laboratorio 2.0 (5 Terminais Fisicos + Quarto + Retorno)", "phase": "Fase 3 / Lab 2.0", "status": "implemented", "modules": ["js/ui/UpgradeShopUI.js", "js/scenes/LabRoomScene.js", "js/ui/LabModalsUI.js", "js/scenes/PlayerRoomScene.js", "js/main.js"] },
+    { "id": "UPD-11", "title": "Sala Personalizavel do Jogador 3D com Modo Construcao (G) e 5 Temas", "phase": "Fase 4", "status": "implemented", "modules": ["js/scenes/PlayerRoomScene.js", "js/systems/RoomDecorSystem.js"] },
+    { "id": "UPD-12", "title": "Sistema de Atributos FOR/AGI/INT/DEX/LUK (Nv 1-50 Normalizado + 4 Presets + Respec)", "phase": "Fase 2 / Lab 2.0", "status": "implemented", "modules": ["js/systems/AttributesSystem.js", "js/systems/ProgressionSystem.js", "js/ui/LabModalsUI.js"] },
+    { "id": "UPD-13", "title": "Abertura Limbo Virtual 3D + Carrossel de Personagens + Caixa 3D com 2 Ruas + Calibrador Tab", "phase": "Rush 3D", "status": "implemented", "modules": ["js/core/RushStage3D.js", "js/scenes/MenuScene.js", "js/vfx/LimboBackground.js", "js/vfx/LogoIntroVFX.js"] },
+    { "id": "UPD-14", "title": "Colisores 1:1 na Caixa 3D + Paineis Ancorados na Parede Traseira + Arena 16:9 Compacta (BOSS_BOX_HALF_W=480)", "phase": "Rush 3D", "status": "implemented", "modules": ["js/core/RushStage3D.js", "js/entities/Player.js", "js/scenes/GameplayScene.js", "js/scenes/ScenesRenderer.js", "js/scenes/TutorialScene.js"] },
+    { "id": "UPD-15", "title": "Sistema de Combo com Mudanca de Cor a Cada 8 Hits, Anuncio por Voz e Multiplicador ate x3.00", "phase": "Combate 3D", "status": "implemented", "modules": ["js/systems/ComboSystem.js", "js/core/AudioEngine.js", "js/scenes/GameplayScene.js", "js/systems/ProgressionSystem.js"] },
+    { "id": "UPD-16", "title": "Suporte Universal a Joysticks/Gamepads (Xbox, PS, Nintendo, Wireless 2.4GHz DirectInput, Retro/Atari + POV Hat)", "phase": "Controles", "status": "implemented", "modules": ["js/core/GamepadAdapter.js", "js/core/ConfigManager.js", "js/core/InputManager.js", "js/core/InputHints.js", "js/scenes/MenuScene.js"] },
+    { "id": "UPD-17", "title": "Sistema de 3 Vidas e Pop-up CONTINUE? com Icones head_aix.png / head_aiz.png + Reinicio Direto no Chefe", "phase": "Combate 3D", "status": "implemented", "modules": ["js/ui/ContinueModalUI.js", "js/ui/CombatHUD.js", "js/core/GameState.js", "js/scenes/GameplayScene.js", "js/scenes/CorridorFlow.js"] },
+    { "id": "UPD-18", "title": "Tela de Vitoria Pop-up Sci-Fi (Zoom 3D no Personagem + Marcos + Rank com Asas + Drops/Pts Atributo + 8 Chefes)", "phase": "UX / Resultados", "status": "implemented", "modules": ["js/ui/VictoryResultsUI.js", "js/core/RushStage3D.js", "js/scenes/GameplayScene.js", "js/systems/ProgressionSystem.js", "js/scenes/CorridorFlow.js"] },
+    { "id": "UPD-19", "title": "Refino de Animacoes do RedScar (Defeated 0..14, Ignition Pouso, Climb Teto) e Dissolucao Digital na Morte do Jogador", "phase": "Polimento", "status": "implemented", "modules": ["js/bosses/RedScar.js", "js/entities/Player.js", "js/scenes/GameplayScene.js"] }
+  ],
+  "stage3D": {
+    "engineModule": "js/core/RushStage3D.js",
+    "boxDimensions": {
+      "defaultHalfW": 780,
+      "bossArenaHalfW": 480,
+      "height": 500,
+      "zFront": -180,
+      "zBack": 320,
+      "midLaneZ": 60
+    },
+    "lanes": [
+      { "id": 0, "namePt": "RUA 1 • FRENTE", "z": -35, "zMin": -80, "zMax": 10, "color": "#22d3ee" },
+      { "id": 1, "namePt": "RUA 2 • FUNDO",  "z": 155, "zMin": 110, "zMax": 200, "color": "#e879f9" }
+    ],
+    "laneSwitchControls": ["W/Up + Dash", "S/Down + Dash", "KeyF", "LB/L1", "Touch RUA"],
+    "cameraCalibrationPanel": {
+      "toggleKey": "Tab",
+      "presets": ["calibrado", "semRotacao", "moderado", "audio"],
+      "options": ["Plataformas 3D na Arena", "Fundo Parallax Lua na Arena", "Guias 3D de Enquadramento"]
+    },
+    "bossCameraFraming": {
+      "aspectLock": "16:9",
+      "desiredDist": 740,
+      "midpointFocus": { "playerWeight": 0.52, "bossWeight": 0.48 },
+      "maxTargetX": 48
+    }
+  },
+  "combatTuning": {
+    "chargeShot": {
+      "fireOnReleaseOnly": true,
+      "tapThresholdFrames": 10,
+      "perfectRelease": {
+        "enabled": true,
+        "windowFrames": 21,
+        "damageMultiplier": 1.15,
+        "extraHitstopFrames": 2
+      },
+      "behavior": "Toque rapido (soltar antes do limiar) dispara tiro normal; segurar entra em carga sem disparo inicial; soltar libera nivel carregado; soltar na janela Perfect Release apos Full Charge vermelho concede Overcharge (+15% dano).",
+      "fullChargePalette": {
+        "previousColor": "#ff9ee0",
+        "newCore": "#ffffff",
+        "newHighlight": "#ffe066",
+        "newPrimary": "#ff2a2a",
+        "newGlow": "#ff4d4d",
+        "newShadow": "#a80f18"
+      }
+    },
+    "registrationKeyboard": {
+      "autoShowOn": ["touch", "gp"],
+      "autoHideOn": ["kb"],
+      "manualToggleIcon": true
+    },
+    "bossDoorConfirm": {
+      "cancelReenableDistancePx": 38,
+      "showReadyIndicator": true,
+      "behavior": "Ao cancelar o dialogo do Orbby, recuar ~38px reativa o trigger de entrada sem sair do corredor e exibe indicador pulsante no painel."
+    }
+  },
+  "comboSystem": {
+    "module": "js/systems/ComboSystem.js",
+    "stepHits": 8,
+    "durationFrames": 240,
+    "voiceAnnouncement": {
+      "webSpeechApi": true,
+      "sfxFallback": "comboUp",
+      "respectsMuteAndVolume": true
+    },
+    "maxMultiplier": 3.0,
+    "tiers": [
+      { "minHits": 1,  "labelPt": "COMBO",      "labelEn": "COMBO",       "color": "#38bdf8", "mult": 1.00, "rank": "C" },
+      { "minHits": 8,  "labelPt": "BOA!",       "labelEn": "NICE!",       "color": "#4ade80", "mult": 1.15, "rank": "B" },
+      { "minHits": 16, "labelPt": "OTIMO!",     "labelEn": "GREAT!",      "color": "#facc15", "mult": 1.30, "rank": "A" },
+      { "minHits": 24, "labelPt": "INCRIVEL!",  "labelEn": "AWESOME!",    "color": "#fb923c", "mult": 1.50, "rank": "S" },
+      { "minHits": 32, "labelPt": "ESTILOSO!",  "labelEn": "STYLISH!",    "color": "#ff3b4e", "mult": 1.75, "rank": "SS" },
+      { "minHits": 40, "labelPt": "SELVAGEM!",  "labelEn": "SAVAGE!",     "color": "#e879f9", "mult": 2.00, "rank": "SS" },
+      { "minHits": 48, "labelPt": "IMPARAVEL!", "labelEn": "UNSTOPPABLE!","color": "#a855f7", "mult": 2.30, "rank": "SSS" },
+      { "minHits": 56, "labelPt": "LENDARIO!",  "labelEn": "GODLIKE!",    "color": "#ffffff", "mult": 2.60, "rank": "SSS", "rainbow": true }
+    ]
+  },
+  "gamepadSupport": {
+    "module": "js/core/GamepadAdapter.js",
+    "inputDeviceModes": ["auto", "kb", "touch", "gp"],
+    "profiles": ["auto", "xbox", "ps", "nintendo", "generic24", "retro"],
+    "features": [
+      "Deteccao multi-slot automatica com troca instantanea pelo controle ativo",
+      "Decodificacao de DirectInput POV Hat Switch (axes[9]) e D-Pad secundario (axes[6]/axes[7])",
+      "Modo Atari/Retro com opcao 'Cima = Pular' (gpUpJump)",
+      "Recalibracao de eixo neutro e testador ao vivo na tela de Opcoes",
+      "Remapeamento ao vivo de botoes, POV Hat e eixos analogicos"
+    ]
+  },
+  "continuesAndLives": {
+    "module": "js/ui/ContinueModalUI.js",
+    "maxContinues": 3,
+    "headAssets": {
+      "aix": "assets/ui/head_aix.png",
+      "aiz": "assets/ui/head_aiz.png"
+    },
+    "hudLivesBadge": true,
+    "continueBehavior": "Consome 1 vida e reinicia o jogador diretamente na Arena do Chefe RedScar sem voltar ao corredor.",
+    "playerDeathVfx": "Dissolucao digital em fatias cintilantes seguida de onda de 84 particulas luminosas."
+  },
+  "victoryScreen": {
+    "module": "js/ui/VictoryResultsUI.js",
+    "style": "Boss Rush Pop-up Sci-Fi (-20% escala global) sobre Arena 3D ao vivo",
+    "uiScale": 0.80,
+    "resolution": "1280x720 HD nativa (e 720x1280 retrato mobile)",
+    "cameraZoom": {
+      "enabled": true,
+      "playerSide": "left",
+      "desktopDist": 470,
+      "pitchDeg": 19,
+      "targetOffsetX": 195,
+      "targetBaseY": 62,
+      "fullBodyVisible": true
+    },
+    "tallyRows": ["time", "bosses", "combo", "style", "nodmg", "diff"],
+    "bossRosterSlots": 8,
+    "bossStates": ["silhouette_unencountered", "revealed_encountered", "red_x_defeated_derrotado"],
+    "itemSpotlightSequence": {
+      "enabled": true,
+      "position": "screen_center",
+      "durationSecPerItem": 2.0,
+      "durationFrames": 120,
+      "autoAdvance": true,
+      "itemsShown": ["droppedPart", "droppedMaterials", "scrap", "attrPointsAndAccumulatedTotal"]
+    },
+    "features": [
+      "Pop-up transparente reduzido em 20% (escala 0.80x) mantendo a Arena 3D ao vivo com camera inclinada 15 graus para baixo (19 deg total) e 100% do personagem visivel a esquerda",
+      "Cabecalho BOSS DEFEATED / CHEFE DERROTADO com faixas diagonais e chevrons + retangulo azul sci-fi",
+      "Contabilizacao em tempo real dos marcos existentes somando ao vivo no SCORE verde-limao",
+      "Carimbo gigante de Rank com asas cyber-metalicas, feixe vertical de energia, EXCELLENT!/PERFECT! e tremor",
+      "Exibicao automatica sequencial no centro da tela (2s por item) para cada item dropado, pecas e pontos de atributo acumulados antes de liberar a saida",
+      "Fileira inferior com 8 quadros de chefes (silhuetas para nao enfrentados, retrato para enfrentados e X vermelho + DERROTADO/DEFEATED para vencidos)",
+      "Menu pos-vitoria horizontal: Proximo Boss, Laboratorio, Leaderboard, Menu Principal"
+    ]
+  },
+  "rankingSystem": {
+    "worldRankFooterEnabled": true,
+    "replacesPlaceholderText": true,
+    "leagues": ["GER", "CAC", "DIF", "NOR", "FAC"],
+    "timeRankThresholdsSec": [
+      { "rank": "SSS", "maxSec": 90,  "label": "01:30" },
+      { "rank": "SS",  "maxSec": 120, "label": "02:00" },
+      { "rank": "S",   "maxSec": 150, "label": "02:30" },
+      { "rank": "A",   "maxSec": 180, "label": "03:00" },
+      { "rank": "B",   "maxSec": 210, "label": "03:30" },
+      { "rank": "C",   "maxSec": null, "label": "> 03:30" }
+    ],
+    "difficultyPointMultipliers": {
+      "easy":      { "code": "e", "labelPt": "FACIL",    "scoreMult": 0.75, "xpMult": 0.80 },
+      "normal":    { "code": "n", "labelPt": "NORMAL",   "scoreMult": 1.00, "xpMult": 1.00 },
+      "hard":      { "code": "h", "labelPt": "DIFICIL",  "scoreMult": 1.50, "xpMult": 1.35 },
+      "nightmare": { "code": "x", "labelPt": "CACADOR",  "scoreMult": 2.25, "xpMult": 1.80 }
+    }
+  },
+  "worldFlow": {
+    "roomDimensions": { "width": 512, "height": 288 },
+    "fullScreenFlow": [
+      "logo_intro_limbo_3d",
+      "main_menu_orbby",
+      "difficulty_select",
+      "player_registration",
+      "character_carousel_3d",
+      "leaderboard_room_with_lab2_terminal",
+      "corridor",
+      "boss_arena"
+    ],
+    "roomOrder": [
+      "leaderboard_room",
+      "corridor",
+      "boss_arena"
+    ],
+    "labTerminalHub": {
+      "location": "leaderboard_room",
+      "behavior": "teleports_to_interactive_3d_lab_scene",
+      "calloutBalloonPt": "Clique aqui e descubra mais",
+      "calloutBalloonEn": "Click here and discover more!",
+      "physicalTerminalsInLabScene": ["armor_capsule", "weapon_forge", "skill_training", "attributes_hub", "room_decor_hub"],
+      "connectedSubRooms": ["player_room", "tutorial_3d"],
+      "removedFromInitialFlow": true,
+      "directReturnToLeaderboard": true
+    },
+    "labStations": [
+      { "id": "armor_capsule",  "namePt": "Capsula de Armaduras 2.0",        "role": "equip_upgrade_and_set_synergy" },
+      { "id": "weapon_forge",   "namePt": "Forja & Fusao Elemental 2.0",     "role": "craft_and_overclock_weapons" },
+      { "id": "skill_training", "namePt": "Treino de Habilidades & Desafios","role": "free_dummy_and_3_timed_drills" },
+      { "id": "attributes_hub", "namePt": "Central de Atributos 2.0",        "role": "allocate_str_agi_int_dex_luk_presets_respec" },
+      { "id": "room_decor_hub", "namePt": "Oficina de Ornamentacao 2.0",     "role": "unlock_craft_and_filter_decor" }
+    ],
+    "labTimedDrills": [
+      { "id": "dps15",   "namePt": "Desafio DPS 15s",                  "durationSec": 15 },
+      { "id": "perfect", "namePt": "Mestre Perfect Release 30s (5/5)", "durationSec": 30, "goal": 5 },
+      { "id": "lane",    "namePt": "Troca de Rua & Precisao 20s (8/8)","durationSec": 20, "goal": 8 }
+    ],
+    "forgeRecipes": [
+      "weapon_volt_buster",
+      "weapon_cryo_blade",
+      "fire_weapon_sword",
+      "weapon_nova_cannon",
+      "weapon_eclipse_buster"
+    ],
+    "fusionCores": ["plasma_core", "pyro_shard", "cryo_crystal", "volt_coil"],
+    "playerRoom": {
+      "buildModeKey": "KeyG",
+      "storageKey": "aixPlayerRoom1",
+      "themes": ["cyber_blue", "redscar_forge", "emerald_lab", "synthwave", "obsidian_gold"],
+      "decorItemsCount": 12,
+      "decorKinds": ["platform", "floor", "wall"]
+    },
+    "inventoryBag": {
+      "enabled": true,
+      "toggleKeys": ["KeyB", "KeyI"],
+      "categories": ["armor", "weapons", "materials", "decorations", "consumables"],
+      "materials": ["plasma_core", "pyro_shard", "cryo_crystal", "volt_coil", "titanium_alloy"],
+      "consumables": ["etank_cell", "charge_booster", "luck_module"]
+    }
+  },
+  "attributesSystem": {
+    "stats": [
+      { "id": "FOR", "namePt": "Forca",        "focus": "Dano fisico, espada, impacto de carga e quebra de guarda" },
+      { "id": "AGI", "namePt": "Agilidade",    "focus": "Velocidade de corrida, dash, cadencia e mobilidade" },
+      { "id": "INT", "namePt": "Inteligencia", "focus": "Dano elemental, velocidade de carga e habilidades" },
+      { "id": "DEX", "namePt": "Destreza",     "focus": "Critico tecnico, controle fino, cancelamentos e esquiva" },
+      { "id": "LUK", "namePt": "Sorte",        "focus": "Chance de critico, drop raro de chefes e craft especial" }
+    ],
+    "presets": ["Guerreiro", "Velocista", "Elemental", "Equilibrado"],
+    "freeRespec": true,
+    "curveStatus": "normalized_approved_implemented",
+    "normalizationNotes": "Serie continua 1 / 1.5 / 2 / 3 / 4.5 / 7 em potencias de 10: Nv 1-4 = [1,2,3,4], Nv 13 corrigido de 13 para 135, Nv 42-47 normalizado para 10M-70M e Nv 48-50 para 100M-200M.",
+    "costCurveNormalized": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 8,
+      "7": 13,
+      "8": 20,
+      "9": 29,
+      "10": 40,
+      "11": 60,
+      "12": 90,
+      "13": 135,
+      "14": 200,
+      "15": 300,
+      "16": 450,
+      "17": 700,
+      "18": 1000,
+      "19": 1500,
+      "20": 2000,
+      "21": 3000,
+      "22": 4500,
+      "23": 7000,
+      "24": 10000,
+      "25": 15000,
+      "26": 20000,
+      "27": 30000,
+      "28": 45000,
+      "29": 70000,
+      "30": 100000,
+      "31": 150000,
+      "32": 200000,
+      "33": 300000,
+      "34": 450000,
+      "35": 700000,
+      "36": 1000000,
+      "37": 1500000,
+      "38": 2000000,
+      "39": 3000000,
+      "40": 4500000,
+      "41": 7000000,
+      "42": 10000000,
+      "43": 15000000,
+      "44": 20000000,
+      "45": 30000000,
+      "46": 45000000,
+      "47": 70000000,
+      "48": 100000000,
+      "49": 150000000,
+      "50": 200000000
+    },
+    "costCurveRaw": {
+      "5": 5,
+      "6": 8,
+      "7": 13,
+      "8": 20,
+      "9": 29,
+      "10": 40,
+      "11": 60,
+      "12": 90,
+      "13": 13,
+      "14": 200,
+      "15": 300,
+      "16": 450,
+      "17": 700,
+      "18": 1000,
+      "19": 1500,
+      "20": 2000,
+      "21": 3000,
+      "22": 4500,
+      "23": 7000,
+      "24": 10000,
+      "25": 15000,
+      "26": 20000,
+      "27": 30000,
+      "28": 45000,
+      "29": 70000,
+      "30": 100000,
+      "31": 150000,
+      "32": 200000,
+      "33": 300000,
+      "34": 450000,
+      "35": 700000,
+      "36": 1000000,
+      "37": 1500000,
+      "38": 2000000,
+      "39": 3000000,
+      "40": 4500000,
+      "41": 7000000,
+      "42": 1000000000,
+      "43": 1500000000,
+      "44": 2000000000,
+      "45": 3000000000,
+      "46": 4500000000,
+      "47": 7000000000,
+      "48": 1000000000000,
+      "49": 1500000000000,
+      "50": 2000000000000
+    }
+  }
+}

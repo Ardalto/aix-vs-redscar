@@ -1,0 +1,293 @@
+﻿{
+    "version":  1,
+    "sourceReference":  "Aix vs RedScar - Portas da Arena 44px e Chao 20px.html",
+    "assets":  [
+                   {
+                       "id":  "fontAixPixel",
+                       "path":  "assets/fonts/AixPixel.ttf",
+                       "type":  "font",
+                       "priority":  "preload",
+                       "sizeBytes":  11844
+                   },
+                   {
+                       "id":  "bossThemeMusic",
+                       "path":  "assets/audio/boss_theme.mp3",
+                       "type":  "audio",
+                       "priority":  "progressive",
+                       "sizeBytes":  1435733
+                   },
+                   {
+                       "id":  "doorLegacy",
+                       "path":  "assets/spritesheets/door_legacy.png",
+                       "type":  "image",
+                       "priority":  "progressive",
+                       "sizeBytes":  21253
+                   },
+                   {
+                       "id":  "leaderboardRoom",
+                       "path":  "assets/backgrounds/leaderboard_room.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  19988
+                   },
+                   {
+                       "id":  "corridorBg",
+                       "path":  "assets/backgrounds/corridor_v1.png",
+                       "type":  "image",
+                       "priority":  "progressive",
+                       "sizeBytes":  46692
+                   },
+                   {
+                       "id":  "bossArenaA",
+                       "path":  "assets/backgrounds/boss_arena_a.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  47309
+                   },
+                   {
+                       "id":  "bossArenaB",
+                       "path":  "assets/backgrounds/boss_arena_b.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  72243
+                   },
+                   {
+                       "id":  "accessPanel",
+                       "path":  "assets/spritesheets/access_panel.png",
+                       "type":  "image",
+                       "priority":  "progressive",
+                       "sizeBytes":  1965
+                   },
+                   {
+                       "id":  "doorBossPurple",
+                       "path":  "assets/spritesheets/door_boss_purple.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  10554
+                   },
+                   {
+                       "id":  "doorCommon",
+                       "path":  "assets/spritesheets/door_common.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  12225
+                   },
+                   {
+                       "id":  "roomLegacy",
+                       "path":  "assets/backgrounds/room_legacy.png",
+                       "type":  "image",
+                       "priority":  "progressive",
+                       "sizeBytes":  69752
+                   },
+                   {
+                       "id":  "charAixAtlas",
+                       "path":  "assets/characters/aix_atlas.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  37439
+                   },
+                   {
+                       "id":  "charAizAtlas",
+                       "path":  "assets/characters/aiz_atlas.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  38128
+                   },
+                   {
+                       "id":  "bossRedScar",
+                       "path":  "assets/bosses/redscar_v2.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  3273
+                   },
+                   {
+                       "id":  "bossRedScarIdle",
+                       "path":  "assets/bosses/redscar_idle.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  18421
+                   },
+                   {
+                       "id":  "bossRedScarDefence",
+                       "path":  "assets/bosses/redscar_defence.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  52333
+                   },
+                   {
+                       "id":  "bossRedScarSlashDash",
+                       "path":  "assets/bosses/redscar_slash_dash.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  73481
+                   },
+                   {
+                       "id":  "bossRedScarFireShoot",
+                       "path":  "assets/bosses/redscar_fire_shoot.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  49217
+                   },
+                   {
+                       "id":  "bossRedScarClimbFire",
+                       "path":  "assets/bosses/redscar_climb_fire.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  25199
+                   },
+                   {
+                       "id":  "bossRedScarIgnition",
+                       "path":  "assets/bosses/redscar_ignition.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  41517
+                   },
+                   {
+                       "id":  "bossRedScarTriShoot",
+                       "path":  "assets/bosses/redscar_tri_shoot.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  24578
+                   },
+                   {
+                       "id":  "bossRedScarFlameTower",
+                       "path":  "assets/bosses/redscar_flame_tower.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  58655
+                   },
+                   {
+                       "id":  "bossRedScarDefeated",
+                       "path":  "assets/bosses/redscar_defeated.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  91960
+                   },
+                   {
+                       "id":  "hudAix",
+                       "path":  "assets/ui/hud_aix.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  4020
+                   },
+                   {
+                       "id":  "hudBoss",
+                       "path":  "assets/ui/hud_boss.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  4653
+                   },
+                   {
+                       "id":  "hudBarPlayer",
+                       "path":  "assets/ui/hud_bar_player.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  418
+                   },
+                   {
+                       "id":  "hudBarBoss",
+                       "path":  "assets/ui/hud_bar_boss.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  395
+                   },
+                   {
+                       "id":  "headAix",
+                       "path":  "assets/ui/head_aix.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  1000
+                   },
+                   {
+                       "id":  "headAiz",
+                       "path":  "assets/ui/head_aiz.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  1202
+                   },
+                   {
+                       "id":  "hudAiz",
+                       "path":  "assets/ui/hud_aiz.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  6943
+                   },
+                   {
+                       "id":  "uiLogo",
+                       "path":  "assets/ui/logo.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  111294
+                   },
+                   {
+                       "id":  "portraitAix",
+                       "path":  "assets/ui/portrait_aix.jpg",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  22907
+                   },
+                   {
+                       "id":  "portraitAiz",
+                       "path":  "assets/ui/portrait_aiz.jpg",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  23119
+                   },
+                   {
+                       "id":  "lbHologramPodium",
+                       "path":  "assets/spritesheets/leaderboard_podium.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  77719
+                   },
+                   {
+                       "id":  "lbHologramBoard",
+                       "path":  "assets/spritesheets/leaderboard_board.png",
+                       "type":  "image",
+                       "priority":  "preload",
+                       "sizeBytes":  18919
+                   },
+                   {
+                       "priority":  "preload",
+                       "path":  "assets/rush/logo_principal.png",
+                       "sizeBytes":  508658,
+                       "id":  "rushLogo",
+                       "type":  "image"
+                   },
+                   {
+                       "priority":  "preload",
+                       "path":  "assets/rush/orbby_rush.png",
+                       "sizeBytes":  694,
+                       "id":  "rushOrbby",
+                       "type":  "image"
+                   },
+                   {
+                       "priority":  "preload",
+                       "path":  "assets/rush/card_rosa_maior.png",
+                       "sizeBytes":  384755,
+                       "id":  "rushCardRosaMaior",
+                       "type":  "image"
+                   },
+                   {
+                       "priority":  "preload",
+                       "path":  "assets/rush/card_rosa_menor.jpg",
+                       "sizeBytes":  75950,
+                       "id":  "rushCardRosaMenor",
+                       "type":  "image"
+                   },
+                   {
+                       "priority":  "preload",
+                       "path":  "assets/rush/card_azul_maior.png",
+                       "sizeBytes":  374369,
+                       "id":  "rushCardAzulMaior",
+                       "type":  "image"
+                   },
+                   {
+                       "priority":  "preload",
+                       "path":  "assets/rush/card_azul_menor.jpg",
+                       "sizeBytes":  80859,
+                       "id":  "rushCardAzulMenor",
+                       "type":  "image"
+                   }
+               ]
+}

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>[BETA RUSH 3D] Project X Battle Rush — Aix vs RedScar</title>
+  <link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="c" width="1280" height="720"></canvas>
+
+    <!-- Painel Flutuante de Calibração 3D Box & 2 Ruas (Project RUSH) -->
+    <div class="rush-top-actions rush-ui-hidden" id="rushTopActions">
+      <button class="rush-btn primary" id="rushBtnCalib">Calibrar 3D (Tab)</button>
+    </div>
+    <aside class="rush-calib-drawer rush-ui-hidden" id="rushCalibDrawer">
+      <h3>Caixa 3D &amp; 2 Ruas</h3>
+      <div class="rush-presets">
+        <button class="rush-preset-btn active" data-rpreset="calibrado">Seu Padrão</button>
+        <button class="rush-preset-btn" data-rpreset="semRotacao">Sem Giro</button>
+        <button class="rush-preset-btn" data-rpreset="moderado">Moderado</button>
+        <button class="rush-preset-btn" data-rpreset="audio">Original Áudio</button>
+      </div>
+      <div class="rush-slider-group">
+        <label class="rush-slider-row">
+          <div class="rush-slider-head"><span>Pitch ao Pular</span><strong id="rValPitch">8°</strong></div>
+          <input type="range" id="rInpPitch" min="0" max="40" step="1" value="8" />
+        </label>
+        <label class="rush-slider-row">
+          <div class="rush-slider-head"><span>Altura Mínima</span><strong id="rValMinH">150 u</strong></div>
+          <input type="range" id="rInpMinH" min="0" max="260" step="10" value="150" />
+        </label>
+        <label class="rush-slider-row">
+          <div class="rush-slider-head"><span>Follow Vertical</span><strong id="rValFollowY">8 px</strong></div>
+          <input type="range" id="rInpFollowY" min="0" max="60" step="2" value="8" />
+        </label>
+      </div>
+      <div class="rush-slider-group">
+        <label class="rush-slider-row">
+          <div class="rush-slider-head"><span>Giro Yaw Bordas</span><strong id="rValYaw">0°</strong></div>
+          <input type="range" id="rInpYaw" min="0" max="28" step="1" value="0" />
+        </label>
+        <label class="rush-slider-row">
+          <div class="rush-slider-head"><span>Zona Morta</span><strong id="rValDeadzone">180 px</strong></div>
+          <input type="range" id="rInpDeadzone" min="40" max="340" step="10" value="180" />
+        </label>
+        <label class="rush-slider-row">
+          <div class="rush-slider-head"><span>Suavidade</span><strong id="rValSmooth">5.0</strong></div>
+          <input type="range" id="rInpSmooth" min="1" max="14" step="0.5" value="5.0" />
+        </label>
+        <label class="rush-slider-row">
+          <div class="rush-slider-head"><span>Paralaxe 2D</span><strong id="rValParallax">0.0x</strong></div>
+          <input type="range" id="rInpParallax" min="0" max="3" step="0.1" value="0.0" />
+        </label>
+      </div>
+      <div class="rush-slider-group">
+        <label class="rush-check-row"><input type="checkbox" id="rChkPlats" checked /><span>Plataformas 3D na Arena</span></label>
+        <label class="rush-check-row"><input type="checkbox" id="rChkSky" /><span>Fundo Parallax Lua na Arena</span></label>
+        <label class="rush-check-row"><input type="checkbox" id="rChkGuides" /><span>Guias 3D de Enquadramento</span></label>
+      </div>
+    </aside>
+
+    <div id="boot-overlay" aria-live="polite">
+      <div class="boot-box">
+        <div class="boot-title">PROJETO AIX</div>
+        <div class="boot-bar"><div id="boot-fill"></div></div>
+        <div id="boot-status">CARREGANDO...</div>
+      </div>
+    </div>
+
+    <div id="ctl">
+      <div id="stick"><div id="knob"></div></div>
+      <div id="mid">
+        <div class="ic">
+          <button id="max" aria-label="Girar tela 16:9 / 9:16">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="7" width="18" height="10"/>
+              <path d="M7 3h10M7 21h10"/>
+            </svg>
+          </button>
+          <button id="rst" aria-label="Reset">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 12a8 8 0 1 1-2.5-5.8"/>
+              <path d="M20 3v5h-5"/>
+            </svg>
+          </button>
+        </div>
+        <div class="pc">
+          <button class="pl" id="sta">START</button>
+          <button class="pl" id="sel">SELECT</button>
+        </div>
+      </div>
+      <div id="face">
+        <button id="fT" data-k="S" style="grid-area:t">Y</button>
+        <button id="fL" data-k="D" style="grid-area:l">X</button>
+        <button id="fR" data-k="LANE" style="grid-area:r">RUA</button>
+        <button id="fB" data-k="J" style="grid-area:b">B</button>
+      </div>
+    </div>
+
+    <div id="lab">
+      <button class="lb" id="l1">Fire Shoot</button>
+      <button class="lb" id="l12">Bola de Fogo</button>
+      <button class="lb" id="l2">Tri-Shoot</button>
+      <button class="lb" id="l3">Flame Tower</button>
+      <button class="lb" id="l13">Slash Dash</button>
+      <button class="lb" id="l14">Propulsor/Teto</button>
+      <button class="lb" id="l15">Barreira Lava</button>
+      <button class="lb" id="l4">Vida baixa</button>
+      <button class="lb" id="l6">Teleporte</button>
+      <select id="la" class="lb">
+        <option value="">Controle livre</option>
+        <option>idle</option><option>low1</option><option>low2</option><option>hurt</option>
+        <option>run</option><option>rs</option><option>jump</option><option>js</option>
+        <option>dash</option><option>lad</option><option>lf</option><option>tp</option>
+        <option>s0</option><option>s1</option><option>s2</option><option>h1</option><option>h2</option>
+      </select>
+      <select id="lc" class="lb">
+        <option value="aix">Aix</option>
+        <option value="aiz">Aiz</option>
+      </select>
+      <button class="lb" id="l11">Cena da porta</button>
+      <button class="lb" id="l8">Alerta</button>
+      <button class="lb" id="l9">Morte Aix</button>
+      <button class="lb" id="l10">Morte RedScar</button>
+      <button class="lb" id="l7">Sound Lab</button>
+      <button class="lb" id="l5">Sair</button>
+    </div>
+
+    <div id="snd">
+      <div class="sr">
+        <b id="sn">Toque num som</b>
+        <label>Vol <input type="range" id="sv" min="0" max="2" step=".05" value="1"></label>
+        <label>Tom <input type="range" id="st" min=".5" max="2" step=".05" value="1"></label>
+        <label>Master <input type="range" id="sm" min="0" max="1" step=".05" value=".7"></label>
+        <label>Música <input type="range" id="sM" min="0" max="1" step=".05" value=".35"></label>
+        <label>Tom geral <input type="range" id="sa" min=".5" max="2" step=".05" value="1"></label>
+        <button class="lb" id="sx">Fechar</button>
+      </div>
+      <div id="sb"></div>
+      <textarea id="sj" readonly rows="3"></textarea>
+    </div>
+
+    <div id="cfg">
+      <div class="cw">
+        <h2 id="cfgT">OPÇÕES</h2>
+        <div class="tb">
+          <button class="lb" data-tab="ctl">Controle</button>
+          <button class="lb" data-tab="aud">Áudio</button>
+          <button class="lb" data-tab="lang">Idioma</button>
+        </div>
+        <div id="cb"></div>
+      </div>
+      <div class="ob">
+        <button class="lb" id="ocf">Confirmar</button>
+        <button class="lb" id="oca">Cancelar</button>
+        <button class="lb" id="obk">Voltar</button>
+      </div>
+    </div>
+
+    <div id="menu">
+      <i class="sp" style="left:24%;top:30%;animation-delay:.2s"></i>
+      <i class="sp" style="left:71%;top:24%;animation-delay:1s"></i>
+      <i class="sp" style="left:58%;top:44%;animation-delay:1.6s"></i>
+      <i class="sp" style="left:36%;top:50%;animation-delay:.7s"></i>
+      <i class="sp" style="left:82%;top:40%;animation-delay:1.3s"></i>
+      <div id="m1">
+        <h1>Aix</h1>
+        <button id="gs">Game Start</button>
+        <button id="gc">Controles</button>
+        <button id="gt">Sala de Testes</button>
+      </div>
+      <div id="m2">
+        <h2>COMANDOS</h2>
+        <div class="cm" id="hc">
+          <b>MOVER</b><span>Analógico · setas</span>
+          <b>PULAR</b><span>B · tecla Z (2x = pulo duplo)</span>
+          <b>ATIRAR</b><span>Y · tecla X (segure = tiro carregado)</span>
+          <b>DASH</b><span>X · tecla C</span>
+          <b>PAREDE</b><span>Segure contra ela e pule</span>
+          <b>PAUSA</b><span>Start · Enter</span>
+        </div>
+        <p>RedScar já enterrou muitos heróis confiantes. Respire, leia o padrão... e boa sorte.</p>
+        <button id="go">INICIAR COMBATE</button>
+        <button id="gc2">Personalizar controles</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

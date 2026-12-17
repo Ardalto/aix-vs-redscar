@@ -1,0 +1,26 @@
+============================================================
+  AIX vs REDSCAR — GUIA RAPIDO (PC DO PARCEIRO + CELULAR)
+============================================================
+
+COMO RODAR EM QUALQUER COMPUTADOR WINDOWS (SEM INSTALAR NADA):
+1. Extraia toda esta pasta (ex.: na Area de Trabalho ou Documentos).
+2. De duplo clique em:  abrir_jogo_local.bat
+3. O navegador abrira o jogo automaticamente em http://localhost:8080/
+   (Mantenha a janela preta aberta enquanto joga.)
+
+COMO TESTAR NO TELEFONE CELULAR (ANDROID OU IPHONE):
+1. Conecte o celular na MESMA rede Wi-Fi do computador.
+2. Quando o Firewall do Windows aparecer na primeira vez,
+   clique em "Permitir acesso" (Redes Privadas).
+3. Olhe a linha "No celular: http://192.168.x.x:8080/" que
+   aparece na janela preta do servidor.
+4. Digite exatamente esse endereco no Chrome (Android) ou Safari (iOS).
+
+DICAS DE TESTE NO CELULAR / CONTROLE:
+- Na tela de cadastro, o teclado na tela aparece automaticamente
+  no celular e no controle (no PC fica oculto, mas pode ser aberto
+  clicando no icone de teclado ao lado do nome).
+- O botao de girar tela (16:9 / 9:16) alterna paisagem e retrato.
+- Segure o tiro para carregar ate ficar VERMELHO (soltar no flash
+  branco-vermelho ativa o Perfect Release com +15% de dano!).
+============================================================
