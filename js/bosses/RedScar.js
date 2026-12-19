@@ -994,24 +994,29 @@ export function drawV() {
       }
     }
     const shakeX = v.s === 'rg' ? (T & 1 ? 1 : -1) : 0;
+    const sc = v.scale || 1;
+    const isCeilAnchor = anim.id === 'climb_fire' || (anim.id === 'ignition' && ((v.s === 'cr' && v.att) || (fi >= 11 && fi <= 16)));
+    const anchorY = isCeilAnchor ? BOSS_CEILING : y;
+    const offsetY = drawY - anchorY;
 
     g.save();
-    g.translate(X + shakeX, drawY);
-    // Todos os spritesheets oficiais do RedScar olham para a ESQUERDA (f = -1); espelha quando f > 0
-    if (f > 0) g.scale(-1, 1);
-    g.drawImage(sheet, fi * def.fw, 0, def.fw, def.fh, -drawCx, 0, def.fw, def.fh);
+    g.translate(X + shakeX, anchorY);
+    // Todos os spritesheets oficiais do RedScar olham para a ESQUERDA (f = -1); espelha quando f > 0 e aplica escala do Greatboss (+20% / +50%)
+    g.scale(f > 0 ? -sc : sc, sc);
+    g.drawImage(sheet, fi * def.fw, 0, def.fw, def.fh, -drawCx, offsetY, def.fw, def.fh);
     if (fl) {
       g.globalAlpha = 0.48;
       g.globalCompositeOperation = 'lighter';
-      g.drawImage(sheet, fi * def.fw, 0, def.fw, def.fh, -drawCx, 0, def.fw, def.fh);
+      g.drawImage(sheet, fi * def.fw, 0, def.fw, def.fh, -drawCx, offsetY, def.fw, def.fh);
       g.globalCompositeOperation = 'source-over';
       g.globalAlpha = 1;
     }
     g.restore();
   } else if (fallback && fallback.complete && fallback.naturalWidth) {
+    const sc = v.scale || 1;
     g.save();
     g.translate(X + (v.s == 'rg' ? (T & 1 ? 1 : -1) : 0), y);
-    if (f > 0) g.scale(-1, 1);
+    g.scale(f > 0 ? -sc : sc, sc);
     g.drawImage(fallback, -36, -63, 72, 72);
     if (fl) {
       g.globalAlpha = 0.48;

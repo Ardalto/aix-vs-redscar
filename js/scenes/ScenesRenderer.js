@@ -9,8 +9,8 @@ import {
 import { AssetLoader } from '../core/AssetLoader.js';
 import { tr } from '../core/ConfigManager.js';
 import { ptw, ptx } from '../core/PixelFont.js';
-import { spr, drawX } from '../entities/Player.js';
-import { hudPl, drawLaneBadge } from '../ui/CombatHUD.js';
+import { spr, drawX, withPlayer2 } from '../entities/Player.js';
+import { hudPl, drawLaneBadge, drawP2CompactHUD } from '../ui/CombatHUD.js';
 import { drawLeaderboardHolograms } from '../systems/LeaderboardSystem.js';
 import { drawUpgradeTerminal, drawProgressionBadge, drawUpgradeShop, TERMINAL_X } from '../ui/UpgradeShopUI.js';
 import { drawLabModal } from '../ui/LabModalsUI.js';
@@ -332,6 +332,13 @@ export function drawCorr() {
   withLogicalPlaneIn3D(g, p.x, p.y, pz, () => {
     drawX();
   });
+  if (G.mp && G.mp.active && G.p2 && G.p2.vis && !G.p2.dead) {
+    const p2z = G.p2.z != null ? G.p2.z : getLaneZ(G.p2.targetLane || 0);
+    drawRushContactShadow(g, G.p2.x, G.p2.y, p2z, G.p2.targetLane || 0, 22);
+    withLogicalPlaneIn3D(g, G.p2.x, G.p2.y, p2z, () => {
+      withPlayer2(() => drawX());
+    });
+  }
   drawIndividualShotsIn3D(g, spr, dot, null, 0);
   drawIndividualFxAndPartsIn3D(g, spr, dot, pz, 0);
 
@@ -355,6 +362,7 @@ export function drawCorr() {
   withLogicalOverlay(g, () => {
     hudPl(4, 4, p.dh, p.charge);
     drawLaneBadge(4, 83);
+    drawP2CompactHUD(4, G.H - 34);
     drawProgressionBadge();
     drawBagHudButton();
     drawUpgradeShop();
@@ -397,9 +405,9 @@ export function drawHallDialog() {
   ptx('PARA A BATALHA AGORA?', bx + bw / 2, by + 42, '#111111', 1);
 
   const labelConfirm = tr('confirm'), labelCancel = tr('cancel');
-  const bw1 = Math.ceil(ptw(labelConfirm, 1)) + 8;
-  const bw2 = Math.ceil(ptw(labelCancel, 1)) + 8;
-  const gap = 8, bhBtn = 18, yBtn = by + 60, total = bw1 + bw2 + gap;
+  const bw1 = Math.ceil(ptw(labelConfirm, 1)) + 14;
+  const bw2 = Math.ceil(ptw(labelCancel, 1)) + 14;
+  const gap = 12, bhBtn = 20, yBtn = by + 59, total = bw1 + bw2 + gap;
   const x1 = bx + (bw - total) / 2, x2 = x1 + bw1 + gap;
   const button = (x, w, label, kind, selected) => {
     const confirm = kind === 'confirm';
@@ -408,10 +416,17 @@ export function drawHallDialog() {
     g.lineWidth = 2;
     g.strokeStyle = confirm ? '#58e08a' : '#e06a6a';
     g.strokeRect(x + 1, yBtn + 1, w - 2, bhBtn - 2);
-    ptx(label, x + w / 2, yBtn + 6, confirm ? '#d4ffe2' : '#ffd4d4', 1);
+    ptx(label, x + w / 2, yBtn + 7, confirm ? '#d4ffe2' : '#ffd4d4', 1);
   };
   button(x1, bw1, labelConfirm, 'confirm', hallDialog.choice === 0);
   button(x2, bw2, labelCancel, 'cancel', hallDialog.choice === 1);
+
+  // Salva as áreas clicáveis/tocáveis exatas dos botões (com margem generosa e sem sobreposição)
+  hallDialog.rects = {
+    confirm: { x: x1 - 5, y: yBtn - 6, w: bw1 + 10, h: bhBtn + 12 },
+    cancel:  { x: x2 - 5, y: yBtn - 6, w: bw2 + 10, h: bhBtn + 12 },
+    box:     { x: bx, y: by, w: bw, h: bh },
+  };
 }
 
 export function drawHall() {
@@ -505,6 +520,18 @@ export function drawHall() {
       g.globalAlpha = portalAlpha;
       g.translate(-hallCamX, 0);
       drawX();
+      g.restore();
+    });
+  }
+  if (G.mp && G.mp.active && G.p2 && G.p2.vis && !G.p2.dead && portalAlpha > 0.02) {
+    const localP2x = G.p2.x - hallCamX;
+    const p2z = G.p2.z != null ? G.p2.z : LANE_DEFS[0].z;
+    drawRushContactShadow(g, localP2x, G.p2.y, p2z, G.p2.targetLane || 0, 22);
+    withLogicalPlaneIn3D(g, localP2x, G.p2.y, p2z, () => {
+      g.save();
+      g.globalAlpha = portalAlpha;
+      g.translate(-hallCamX, 0);
+      withPlayer2(() => drawX());
       g.restore();
     });
   }

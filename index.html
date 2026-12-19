@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -29,6 +29,16 @@
       <span class="dev-wm wm-br">Jogo em desenvolvimento</span>
     </div>
 
+    <!-- Botão dedicado de Tela Cheia no Mobile (visível no menu e em jogo em dispositivos touch) -->
+    <button id="mob-fs-btn" aria-label="Alternar tela cheia" title="Tela cheia">
+      <svg class="fs-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+      </svg>
+      <svg class="fs-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>
+      </svg>
+    </button>
+
     <!-- Menu Mobile (3 barrinhas no topo direito: START / SELECT / GIRAR / REINICIAR) -->
     <button id="mob-menu-btn" aria-label="Menu de controle" aria-expanded="false">
       <span></span><span></span><span></span>
@@ -36,7 +46,8 @@
     <div id="mob-menu-drawer" aria-hidden="true">
       <button class="mob-act" id="mob-sta">PAUSAR (START)</button>
       <button class="mob-act" id="mob-sel">MENU INICIAL (SELECT)</button>
-      <button class="mob-act" id="mob-max">GIRAR TELA / CHEIA</button>
+      <button class="mob-act" id="mob-fs">TELA CHEIA (ON/OFF)</button>
+      <button class="mob-act" id="mob-max">GIRAR TELA (16:9 / 9:16)</button>
       <button class="mob-act" id="mob-rst">REINICIAR</button>
     </div>
 

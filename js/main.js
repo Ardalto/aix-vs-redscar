@@ -10,9 +10,9 @@ import { EventBus, EVENTS } from './core/EventBus.js';
 import { AU } from './core/AudioEngine.js';
 import { PokiAdapter } from './platform/PokiAdapter.js';
 import { setViewportCallbacks, initViewportListeners } from './core/ViewportManager.js';
-import { setConfigHooks, initConfigUI, applyLang, applyVol, applyTouch, cfgOpen, renderCfg } from './core/ConfigManager.js';
+import { setConfigHooks, initConfigUI, applyLang, applyVol, applyTouch, cfgOpen, openCfg, renderCfg } from './core/ConfigManager.js';
 import { setDevModeToggleCallback } from './core/DevModeManager.js';
-import { setSceneHooks, show, startKey, fight, toMenu } from './core/SceneManager.js';
+import { setSceneHooks, show, startKey, fight, toMenu, requestReturnToMenu } from './core/SceneManager.js';
 import { setInputHooks, initInputListeners, pollPad, clearInputs, GPA, rumble } from './core/InputManager.js';
 import { startGameLoop } from './core/GameLoop.js';
 import { initCharacters, setPlayerHooks } from './entities/Player.js';
@@ -29,7 +29,7 @@ import {
   enterPlayerRoom, setPlayerRoomHooks, playerRoomKey, playerRoomPointer, toggleBuildMode,
 } from './scenes/PlayerRoomScene.js';
 import {
-  initMenuState, setMenuHooks, orbReset, menuInput, menuKey, menuPad, menuPointer, menuStep, menuDraw,
+  initMenuState, setMenuHooks, orbReset, menuInput, menuKey, menuPad, menuPointer, menuStep, menuDraw, goToCharFromLobby,
 } from './scenes/MenuScene.js';
 import { initDevLabUI, setDevLabHooks, startLab, labShow } from './ui/DevLabUI.js';
 import { initLeaderboardSystem, leaderboardPointer, cycleLeaderboardLeague } from './systems/LeaderboardSystem.js';
@@ -40,6 +40,9 @@ import { toggleBag, bagKey, bagPad, bagPointer } from './ui/InventoryBagUI.js';
 import { setLabModalHooks, openLabModal, labModalKey, labModalPad, labModalPointer } from './ui/LabModalsUI.js';
 import { setContinueModalHooks, continueModalKey, continueModalPad, continueModalPointer } from './ui/ContinueModalUI.js';
 import { setVictoryUIHooks, victoryKey, victoryPad, victoryPointer } from './ui/VictoryResultsUI.js';
+import { setPauseMenuHooks, pauseMenuKey, pauseMenuPad, pauseMenuPointer, pauseMenuHover } from './ui/PauseMenuUI.js';
+import { setMultiplayerLobbyHooks } from './ui/MultiplayerLobbyUI.js';
+import { setMultiplayerCallbacks, checkAutoJoinFromURL, syncGameStateMP } from './net/MultiplayerManager.js';
 import { initRushCalibUI } from './core/RushStage3D.js';
 
 const DEV_LAB_ENABLED = !new URLSearchParams(location.search).has('release');
@@ -140,6 +143,27 @@ async function boot() {
     },
     onGoMenu: () => toMenu(),
   });
+  setPauseMenuHooks({
+    onResume: () => startKey(),
+    onRestart: () => {
+      G.paused = false;
+      AU.duck(false);
+      if (G.lab && DEV_LAB_ENABLED) startLab();
+      else reset();
+      PokiAdapter.gameplayStart();
+      EventBus.emit(EVENTS.RUN_STARTED, { reason: 'pause_restart', character: G.CUR ? G.CUR.id : 'aix' });
+    },
+    onOptions: () => openCfg('ctl', false),
+    onMainMenu: () => requestReturnToMenu(),
+  });
+  setMultiplayerLobbyHooks({
+    onStartMatch: () => goToCharFromLobby(),
+  });
+  setMultiplayerCallbacks({
+    onRemotePause: () => { if (G.scene === 'play') startKey(); },
+  });
+  syncGameStateMP();
+  checkAutoJoinFromURL();
   setMenuHooks({ resetGameplay: reset, startTutorial, showScene: show });
   setSceneHooks({
     resetGameplay: reset,
@@ -186,6 +210,10 @@ async function boot() {
     victoryKey,
     victoryPad,
     victoryPointer,
+    pauseKey: pauseMenuKey,
+    pausePad: pauseMenuPad,
+    pausePointer: pauseMenuPointer,
+    pauseHover: pauseMenuHover,
     startKey,
     toMenu,
     resetGameplay: reset,

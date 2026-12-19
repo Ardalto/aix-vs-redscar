@@ -208,9 +208,9 @@ function buildScoreBreakdown() {
       {
         id: 'nodmg',
         label: en ? 'DAMAGE / DEFENSE:' : 'DANO / DEFESA:',
-        valueText: hits === 0 ? (en ? 'NO DMG +20%' : 'SEM DANO +20%') : `${String(hits).padStart(2, '0')} HITS`,
-        labelCol: hits === 0 ? '#58f09c' : '#ff4d5a',
-        valCol: hits === 0 ? '#86efac' : '#ff5a67',
+        valueText: hits === 0 ? (en ? 'PERFECT (+20%)' : 'PERFECT (+20%)') : `${String(hits).padStart(2, '0')} HITS`,
+        labelCol: hits === 0 ? '#fde047' : '#ff4d5a',
+        valCol: hits === 0 ? '#fef08a' : '#ff5a67',
         pts: noDmgPts,
         rank: ndRank,
         duration: noDmgPts > 0 ? 22 : 14,
@@ -221,9 +221,13 @@ function buildScoreBreakdown() {
       },
       {
         id: 'diff',
-        label: en ? `DIFFICULTY (${diffName}):` : `DIFICULDADE (${diffName}):`,
-        valueText: `×${diffMult.toFixed(2)}  •  ${en ? 'RETRIES' : 'MORTES'}: ${String(deaths).padStart(2, '0')}`,
-        labelCol: '#fbbf24',
+        label: runRewards.encounter
+          ? `FIELD ${runRewards.encounter.fieldNum} • ${en ? runRewards.encounter.badgeEn : runRewards.encounter.badgePt}:`
+          : (en ? `DIFFICULTY (${diffName}):` : `DIFICULDADE (${diffName}):`),
+        valueText: runRewards.encounter
+          ? `DIFF ${runRewards.encounter.effectiveDiff.toFixed(2)}  •  ${en ? 'RETRIES' : 'MORTES'}: ${String(deaths).padStart(2, '0')}`
+          : `×${diffMult.toFixed(2)}  •  ${en ? 'RETRIES' : 'MORTES'}: ${String(deaths).padStart(2, '0')}`,
+        labelCol: (runRewards.encounter && runRewards.encounter.color) || '#fbbf24',
         valCol: '#fed7aa',
         pts: diffPts,
         rank: diffRank,
@@ -262,21 +266,38 @@ function buildShowcaseQueue(en) {
     });
   }
 
-  // 2. Materiais dropados do chefe
-  const mats = Array.isArray(runRewards.droppedMaterials) ? runRewards.droppedMaterials : [];
-  for (const m of mats) {
-    const def = MATERIAL_CATALOG[m.id];
-    if (!def) continue;
-    queue.push({
-      kind: 'material',
-      matId: m.id,
-      color: def.color,
-      category: en ? 'MATERIAL ACQUIRED' : 'MATERIAL RECEBIDO',
-      label: en ? def.en : def.pt,
-      badge: `x${m.qty}`,
-      desc: en ? def.descEn : def.descPt,
-      highlight: false,
-    });
+  // 2. Itens dropados com Raridade (Comum / Incomum / Raro / Legendário)
+  const rDrops = Array.isArray(runRewards.rarityDrops) ? runRewards.rarityDrops : [];
+  if (rDrops.length) {
+    for (const d of rDrops) {
+      queue.push({
+        kind: d.type === 'material' ? 'material' : (d.type === 'part' ? 'part' : 'scrap'),
+        matId: d.type === 'material' ? d.id : undefined,
+        slot: d.type === 'part' ? 'weapon' : undefined,
+        color: d.rarityColor || '#cbd5e1',
+        category: `${en ? d.rarityEn : d.rarityPt}  •  ${en ? 'DROP' : 'ITEM DROPADO'}`,
+        label: en ? d.en : d.pt,
+        badge: d.isNew ? (en ? 'NEW!' : 'NOVO!') : (d.qty > 1 ? `x${d.qty}` : (en ? d.rarityEn : d.rarityPt)),
+        desc: `${en ? 'RARITY' : 'RARIDADE'}: ${en ? d.rarityEn : d.rarityPt}${runRewards.encounter ? `  •  FIELD ${runRewards.encounter.fieldNum}` : ''}`,
+        highlight: d.rarity === 'rare' || d.rarity === 'legendary',
+      });
+    }
+  } else {
+    const mats = Array.isArray(runRewards.droppedMaterials) ? runRewards.droppedMaterials : [];
+    for (const m of mats) {
+      const def = MATERIAL_CATALOG[m.id];
+      if (!def) continue;
+      queue.push({
+        kind: 'material',
+        matId: m.id,
+        color: def.color,
+        category: en ? 'MATERIAL ACQUIRED' : 'MATERIAL RECEBIDO',
+        label: en ? def.en : def.pt,
+        badge: `x${m.qty}`,
+        desc: en ? def.descEn : def.descPt,
+        highlight: false,
+      });
+    }
   }
 
   // 3. Peças de Oficina (Scrap)
@@ -490,8 +511,14 @@ export function stepVictoryResults() {
 
 function getMenuItems() {
   const en = CFG.lang === 'en';
+  const nxt = runRewards.nextEncounterPreview;
+  const nextLabel = nxt
+    ? (nxt.stageInField === 'greatboss'
+      ? (en ? `FIELD ${nxt.fieldNum}: GREATBOSS` : `FIELD ${nxt.fieldNum}: GREATBOSS`)
+      : (en ? `NEXT: FIELD ${nxt.fieldNum}` : `PRÓXIMO: FIELD ${nxt.fieldNum}`))
+    : (en ? 'NEXT BOSS / REMATCH' : 'PRÓXIMO BOSS');
   return [
-    { id: 'rematch', label: en ? 'NEXT BOSS / REMATCH' : 'PRÓXIMO BOSS' },
+    { id: 'rematch', label: nextLabel },
     { id: 'lab',     label: en ? 'LABORATORY'          : 'LABORATÓRIO' },
     { id: 'lb',      label: en ? 'LEADERBOARDS'        : 'LEADERBOARD' },
     { id: 'menu',    label: en ? 'MAIN MENU'           : 'MENU PRINCIPAL' },
@@ -1185,7 +1212,7 @@ function drawWingedRankStamp(g, cx, cy, rankStr, tick, stampScale, stampPhaseTic
       ? (en ? 'GREAT!' : 'ÓTIMO!')
       : (en ? 'MISSION CLEAR!' : 'VITÓRIA!');
   const subPraise = runRewards.noDamage
-    ? (en ? 'PERFECT!' : 'PERFEITO!')
+    ? 'PERFECT!'
     : runRewards.leveledUp
       ? 'LEVEL UP!'
       : `${en ? 'WORLD' : 'MUNDIAL'} #${getPlayerWorldRankInfo('all').rank}`;
@@ -1586,6 +1613,62 @@ export function drawVictoryResultsHD(g) {
     g.font = '700 13px AixPixel, "Segoe UI", monospace';
     g.fillStyle = 'rgba(125, 211, 252, 0.72)';
     g.fillText(en ? 'CALCULATING...' : 'CALCULANDO...', rankCx, boxY + boxH * 0.52);
+    g.restore();
+  }
+
+  // Tag dourada holográfica "PERFECT" quando o jogador vence sem sofrer nenhum dano
+  if (runRewards.noDamage && (runStats.hitsTaken | 0) === 0) {
+    const tagW = 166;
+    const tagH = 44;
+    const tagCx = boxX + boxW - 58;
+    const tagCy = boxY + 6;
+    const pulse = 0.5 + 0.5 * Math.sin(victoryUI.tick * 0.14);
+    const shimmer = ((victoryUI.tick * 4) % (tagW + 80)) - 40;
+
+    g.save();
+    g.translate(tagCx, tagCy);
+    g.rotate(0.11);
+
+    drawRoundedRectPath(g, -tagW * 0.5, -tagH * 0.5, tagW, tagH, 10);
+    const tBg = g.createLinearGradient(-tagW * 0.5, -tagH * 0.5, tagW * 0.5, tagH * 0.5);
+    tBg.addColorStop(0, '#78350f');
+    tBg.addColorStop(0.5, '#f59e0b');
+    tBg.addColorStop(1, '#ca8a04');
+    g.fillStyle = tBg;
+    g.shadowColor = `rgba(253, 224, 71, ${(0.55 + pulse * 0.35).toFixed(3)})`;
+    g.shadowBlur = 18;
+    g.fill();
+    g.shadowBlur = 0;
+
+    g.save();
+    g.clip();
+    g.fillStyle = 'rgba(255, 255, 255, 0.32)';
+    g.beginPath();
+    g.moveTo(-tagW * 0.5 + shimmer, -tagH * 0.6);
+    g.lineTo(-tagW * 0.5 + shimmer + 24, -tagH * 0.6);
+    g.lineTo(-tagW * 0.5 + shimmer + 6, tagH * 0.6);
+    g.lineTo(-tagW * 0.5 + shimmer - 18, tagH * 0.6);
+    g.closePath();
+    g.fill();
+    g.restore();
+
+    drawRoundedRectPath(g, -tagW * 0.5, -tagH * 0.5, tagW, tagH, 10);
+    g.lineWidth = 2.4;
+    g.strokeStyle = '#fef9c3';
+    g.stroke();
+
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '900 21px Impact, "Arial Black", sans-serif';
+    g.lineWidth = 4;
+    g.strokeStyle = '#451a03';
+    g.strokeText('★ PERFECT ★', 0, -5);
+    g.fillStyle = '#fffbeb';
+    g.fillText('★ PERFECT ★', 0, -5);
+
+    g.font = '700 9px AixPixel, "Segoe UI", monospace';
+    g.fillStyle = '#fef08a';
+    g.fillText(en ? 'NO DAMAGE CLEAR' : 'VITÓRIA SEM DANO', 0, 12);
     g.restore();
   }
   g.restore(); // fim escala 0.80× do painel principal

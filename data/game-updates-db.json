@@ -1,17 +1,20 @@
 {
-  "schemaVersion": "3.0.0",
-  "updatedAt": "2026-12-16",
+  "schemaVersion": "3.3.0",
+  "updatedAt": "2026-12-19",
   "project": "AIX vs REDSCAR — Project X Battle Rush",
   "currentBuild": {
-    "versionName": "Beta Rush 3D PC e Celular (v3.0)",
+    "versionName": "Beta Rush 3D PC e Celular (v3.3 — Progressão Linear Fields & Greatbosses)",
     "folder": "AIX_vs_REDSCAR_Beta_Rush_3D_PC_e_Celular",
     "status": "current_official_version",
-    "releasedAt": "2026-12-16T16:44:00-03:00",
-    "defaultPort": 8082,
-    "jsModulesCount": 48,
+    "releasedAt": "2026-12-19T14:45:00-03:00",
+    "defaultPort": 8080,
+    "jsModulesCount": 54,
+    "serverScriptsCount": 2,
     "manifestAssetsCount": 41,
     "diskAssetsCount": 49,
-    "totalFilesCount": 109,
+    "totalFilesCount": 121,
+    "githubPagesReady": true,
+    "analyticsTag": "G-3H4XX92NM2",
     "legacyFoldersPreserved": {
       "web": { "port": 8080, "note": "Build 2D modular anterior (02/12/2026 — preservada intacta)" },
       "beta": { "port": 8081, "note": "Ambiente Beta 2D anterior (05/12/2026 — preservada intacta)" },
@@ -34,18 +37,64 @@
     { "id": "UPD-06", "title": "Rank Temporal 1:30 SSS (-30s por Degrau) + HUD Ao Vivo", "phase": "Fase 1", "status": "implemented", "modules": ["js/systems/ProgressionSystem.js", "js/ui/CombatHUD.js"] },
     { "id": "UPD-07", "title": "Pontuacao por 4 Dificuldades + No-Damage (+20%) + Fraqueza (+10%)", "phase": "Fase 1", "status": "implemented", "modules": ["js/core/GameState.js", "js/systems/ProgressionSystem.js"] },
     { "id": "UPD-08", "title": "Bolsa / Inventario com 5 Abas (Tecla B/I + Botao HUD)", "phase": "Fase 2", "status": "implemented", "modules": ["js/ui/InventoryBagUI.js", "js/systems/ProgressionSystem.js"] },
-    { "id": "UPD-09", "title": "Fluxo Enxuto Pre-Boss: Leaderboard Room com Terminal Unificado Lab 2.0 -> Corredor -> Arena do Boss", "phase": "Fase 3 / Unificacao", "status": "implemented", "modules": ["js/ui/UpgradeShopUI.js", "js/ui/LabModalsUI.js", "js/scenes/ScenesRenderer.js", "js/scenes/GameplayScene.js", "js/scenes/LabRoomScene.js", "js/main.js"] },
+    { "id": "UPD-09", "title": "Fluxo Inicial Enxuto: Leaderboard Room com Terminal Lab -> Corredor -> Arena do Boss", "phase": "Fase 3 / Unificacao", "status": "implemented", "modules": ["js/scenes/MenuScene.js", "js/scenes/TutorialScene.js", "js/scenes/ScenesRenderer.js", "js/scenes/GameplayScene.js", "js/main.js"] },
     { "id": "UPD-10", "title": "Portal Terminal Lab na Leaderboard -> Cena 3D Interativa do Laboratorio 2.0 (5 Terminais Fisicos + Quarto + Retorno)", "phase": "Fase 3 / Lab 2.0", "status": "implemented", "modules": ["js/ui/UpgradeShopUI.js", "js/scenes/LabRoomScene.js", "js/ui/LabModalsUI.js", "js/scenes/PlayerRoomScene.js", "js/main.js"] },
     { "id": "UPD-11", "title": "Sala Personalizavel do Jogador 3D com Modo Construcao (G) e 5 Temas", "phase": "Fase 4", "status": "implemented", "modules": ["js/scenes/PlayerRoomScene.js", "js/systems/RoomDecorSystem.js"] },
-    { "id": "UPD-12", "title": "Sistema de Atributos FOR/AGI/INT/DEX/LUK (Nv 1-50 Normalizado + 4 Presets + Respec)", "phase": "Fase 2 / Lab 2.0", "status": "implemented", "modules": ["js/systems/AttributesSystem.js", "js/systems/ProgressionSystem.js", "js/ui/LabModalsUI.js"] },
+    { "id": "UPD-12", "title": "Sistema de 6 Atributos Oficiais (VIT/PWR/DEF/SPD/LUK/EN, INT removido) + Progressao Independente AIX/AIZ + Nucleo de Boss", "phase": "Fase 2 / Refatoracao 17-12", "status": "implemented", "modules": ["js/systems/AttributesSystem.js", "js/systems/ProgressionSystem.js", "js/ui/LabModalsUI.js", "js/ui/InventoryBagUI.js", "js/scenes/MenuScene.js", "js/entities/Player.js"] },
     { "id": "UPD-13", "title": "Abertura Limbo Virtual 3D + Carrossel de Personagens + Caixa 3D com 2 Ruas + Calibrador Tab", "phase": "Rush 3D", "status": "implemented", "modules": ["js/core/RushStage3D.js", "js/scenes/MenuScene.js", "js/vfx/LimboBackground.js", "js/vfx/LogoIntroVFX.js"] },
     { "id": "UPD-14", "title": "Colisores 1:1 na Caixa 3D + Paineis Ancorados na Parede Traseira + Arena 16:9 Compacta (BOSS_BOX_HALF_W=480)", "phase": "Rush 3D", "status": "implemented", "modules": ["js/core/RushStage3D.js", "js/entities/Player.js", "js/scenes/GameplayScene.js", "js/scenes/ScenesRenderer.js", "js/scenes/TutorialScene.js"] },
     { "id": "UPD-15", "title": "Sistema de Combo com Mudanca de Cor a Cada 8 Hits, Anuncio por Voz e Multiplicador ate x3.00", "phase": "Combate 3D", "status": "implemented", "modules": ["js/systems/ComboSystem.js", "js/core/AudioEngine.js", "js/scenes/GameplayScene.js", "js/systems/ProgressionSystem.js"] },
     { "id": "UPD-16", "title": "Suporte Universal a Joysticks/Gamepads (Xbox, PS, Nintendo, Wireless 2.4GHz DirectInput, Retro/Atari + POV Hat)", "phase": "Controles", "status": "implemented", "modules": ["js/core/GamepadAdapter.js", "js/core/ConfigManager.js", "js/core/InputManager.js", "js/core/InputHints.js", "js/scenes/MenuScene.js"] },
     { "id": "UPD-17", "title": "Sistema de 3 Vidas e Pop-up CONTINUE? com Icones head_aix.png / head_aiz.png + Reinicio Direto no Chefe", "phase": "Combate 3D", "status": "implemented", "modules": ["js/ui/ContinueModalUI.js", "js/ui/CombatHUD.js", "js/core/GameState.js", "js/scenes/GameplayScene.js", "js/scenes/CorridorFlow.js"] },
-    { "id": "UPD-18", "title": "Tela de Vitoria Pop-up Sci-Fi (Zoom 3D no Personagem + Marcos + Rank com Asas + Drops/Pts Atributo + 8 Chefes)", "phase": "UX / Resultados", "status": "implemented", "modules": ["js/ui/VictoryResultsUI.js", "js/core/RushStage3D.js", "js/scenes/GameplayScene.js", "js/systems/ProgressionSystem.js", "js/scenes/CorridorFlow.js"] },
-    { "id": "UPD-19", "title": "Refino de Animacoes do RedScar (Defeated 0..14, Ignition Pouso, Climb Teto) e Dissolucao Digital na Morte do Jogador", "phase": "Polimento", "status": "implemented", "modules": ["js/bosses/RedScar.js", "js/entities/Player.js", "js/scenes/GameplayScene.js"] }
+    { "id": "UPD-18", "title": "Tela de Vitoria Pop-up Sci-Fi (-20% escala, Camera 19 deg, Destaque 2s/item no Centro + 8 Chefes)", "phase": "UX / Resultados", "status": "implemented", "modules": ["js/ui/VictoryResultsUI.js", "js/core/RushStage3D.js", "js/scenes/GameplayScene.js", "js/systems/ProgressionSystem.js", "js/scenes/CorridorFlow.js"] },
+    { "id": "UPD-19", "title": "Refino de Animacoes do RedScar (Defeated 0..14, Ignition Pouso, Climb Teto) e Dissolucao Digital na Morte do Jogador", "phase": "Polimento", "status": "implemented", "modules": ["js/bosses/RedScar.js", "js/entities/Player.js", "js/scenes/GameplayScene.js"] },
+    { "id": "UPD-20", "title": "Modo Desenvolvedor Secreto (Codigo Cima, Cima, Baixo, Baixo, Bola, Quadrado, Triangulo, Triangulo)", "phase": "Release / DevTools", "status": "implemented", "modules": ["js/core/DevModeManager.js", "js/core/InputManager.js", "js/core/SceneManager.js", "js/core/RushStage3D.js", "js/ui/DevLabUI.js", "js/main.js"] },
+    { "id": "UPD-21", "title": "UX Mobile Blindada: Viewport Real (visualViewport), Fullscreen sem Zoom/Recorte, Menu Hamburguer, Confirmacao de Saida e Marca d'Agua", "phase": "Mobile / UX", "status": "implemented", "modules": ["js/core/ViewportManager.js", "js/core/SceneManager.js", "js/core/InputManager.js", "index.html", "css/game.css"] },
+    { "id": "UPD-22", "title": "Monitor Adaptativo de Desempenho (G.lowPerf), Limite de 2 Substeps/Frame e Compactacao In-Place de Arrays", "phase": "Performance", "status": "implemented", "modules": ["js/core/GameLoop.js", "js/scenes/GameplayScene.js", "js/core/GameState.js"] },
+    { "id": "UPD-23", "title": "Portas 2.5D Extrudadas em 8 Fatias com Perspectiva 3D Exata + Colisor Dinamico de Cabeca por Personagem e Pose (getPlayerHeadHeight)", "phase": "Motor 3D / Fisica", "status": "implemented", "modules": ["js/core/RushStage3D.js", "js/core/GameState.js", "js/entities/Player.js", "js/scenes/CorridorFlow.js", "js/scenes/ScenesRenderer.js"] },
+    { "id": "UPD-24", "title": "Preparacao para Publicacao Web Estática (.gitignore, .nojekyll) e Telemetria Google Analytics (gtag.js)", "phase": "Deploy Web", "status": "implemented", "modules": ["index.html", ".gitignore", ".nojekyll"] },
+    { "id": "UPD-25", "title": "Tela Cheia Exclusiva no F11 (ESC sem funcao) + Botao Flutuante Mobile (#mob-fs-btn) + Menu Inicial +50% + Hitboxes Exatas Confirmar/Cancelar (canvasPoint)", "phase": "UX / Controles", "status": "implemented", "modules": ["js/core/InputManager.js", "js/core/ViewportManager.js", "js/scenes/MenuScene.js", "js/vfx/LogoIntroVFX.js", "js/scenes/ScenesRenderer.js", "js/ui/ContinueModalUI.js", "index.html", "css/game.css"] },
+    { "id": "UPD-26", "title": "Tag PERFECT Holografica Dourada para Vitorias sem Dano (Arena, Pop-up de Vitoria e Leaderboard)", "phase": "Combate / Resultados", "status": "implemented", "modules": ["js/ui/VictoryResultsUI.js", "js/scenes/GameplayScene.js", "js/systems/LeaderboardSystem.js"] },
+    { "id": "UPD-27", "title": "Menu de Pausa HD Selecionavel (PauseMenuUI) com Teclas Comuns do Jogo e Correcao Definitiva do Bug do ENTER", "phase": "UX / Pausa", "status": "implemented", "modules": ["js/ui/PauseMenuUI.js", "js/core/SceneManager.js", "js/core/ConfigManager.js", "js/core/InputManager.js", "js/scenes/GameplayScene.js", "js/main.js"] },
+    { "id": "UPD-28", "title": "Suite Multiplayer 2P Hibrida (Single vs Multi, Tela Dividida 3D Horizontal/Vertical e Mesma Tela, 2 Teclados USB/PS2 + WebHID, 2 Gamepads, Celular Controle via QR Code controller.html, WebRTC P2P e Servidor LAN Offline)", "phase": "Multiplayer 2P", "status": "implemented", "modules": ["js/net/QRCodeGen.js", "js/net/MultiplayerManager.js", "js/ui/MultiplayerLobbyUI.js", "controller.html", "server/lan-server.py", "server/lan-server.js", "INICIAR_SERVIDOR_LAN.bat", "js/core/GameState.js", "js/entities/Player.js", "js/core/RushStage3D.js", "js/scenes/GameplayScene.js", "js/scenes/ScenesRenderer.js", "js/scenes/MenuScene.js", "js/ui/CombatHUD.js", "js/core/InputManager.js", "js/main.js"] },
+    { "id": "UPD-29", "title": "Navegacao Direcional Completa nas Opcoes (#cfg), Telefone Controle no Single Player, Dropdowns Multiplayer com Painel Explicativo Lateral e QR Codes Abaixo dos Textos", "phase": "UX / Lobby", "status": "implemented", "modules": ["js/core/ConfigManager.js", "js/core/InputManager.js", "css/game.css", "js/net/MultiplayerManager.js", "js/ui/MultiplayerLobbyUI.js", "js/scenes/MenuScene.js", "controller.html"] },
+    { "id": "UPD-30", "title": "Progressao Linear por Fields (+0.75/Field), Separacao Miniboss vs Greatboss (3 Tiers c/ Sorteio 33.33%: Facil 1.0x, Intermediario +20% tam/+50% HP/+0.50 diff, Dificil +50% tam/+100% HP/+0.50 diff) e Margens de Drop por Raridade (Comum/Incomum/Raro/Legendario)", "phase": "Progressao Linear", "status": "implemented", "modules": ["js/systems/FieldProgressionSystem.js", "js/systems/ProgressionSystem.js", "js/core/GameState.js", "js/bosses/RedScar.js", "js/scenes/CorridorFlow.js", "js/scenes/GameplayScene.js", "js/ui/CombatHUD.js", "js/ui/VictoryResultsUI.js"] }
   ],
+  "devMode": {
+    "module": "js/core/DevModeManager.js",
+    "defaultEnabled": false,
+    "secretCode": ["U", "U", "D", "D", "CIRCLE", "SQUARE", "TRIANGLE", "TRIANGLE"],
+    "inputTimeoutMs": 4500,
+    "supportedInputs": ["keyboard", "touch", "gamepad"],
+    "controlsGated": ["Calibracao 3D (Tab / #rushTopActions)", "Sala de Testes (#lab)", "Sound Lab (#snd)"],
+    "toastElement": "#dev-toast"
+  },
+  "mobileAndViewport": {
+    "viewportModule": "js/core/ViewportManager.js",
+    "usesVisualViewport": true,
+    "multiStepRefitMs": [80, 220, 450],
+    "desktopFullscreenKey": "F11",
+    "escapeKeyAction": "disabled_no_function",
+    "mobileFullscreenButton": "#mob-fs-btn",
+    "mobileDrawerElement": "#mob-menu-drawer",
+    "mobileDrawerActions": ["PAUSAR (START)", "MENU INICIAL (SELECT)", "TELA CHEIA (ON/OFF)", "GIRAR TELA (16:9 / 9:16)", "REINICIAR"],
+    "confirmReturnToMenuModal": "#confirm-menu-modal",
+    "devWatermarks": "Jogo em desenvolvimento (4 cantos via #dev-watermarks)"
+  },
+  "performanceTuning": {
+    "loopModule": "js/core/GameLoop.js",
+    "fixedStepHz": 60,
+    "maxSubstepsPerFrame": 2,
+    "adaptiveLowPerfFlag": "G.lowPerf",
+    "weakDeviceEnterMs": 21.5,
+    "desktopEnterMs": 25.0,
+    "inPlaceArrayCompaction": true
+  },
+  "webDistribution": {
+    "staticFiles": [".gitignore", ".nojekyll"],
+    "analyticsProvider": "Google Analytics (gtag.js)",
+    "analyticsMeasurementId": "G-3H4XX92NM2"
+  },
   "stage3D": {
     "engineModule": "js/core/RushStage3D.js",
     "boxDimensions": {
@@ -56,12 +105,23 @@
       "zBack": 320,
       "midLaneZ": 60
     },
+    "extrudedDoors25D": {
+      "enabled": true,
+      "perspectiveSlices": 8,
+      "includesFrontBackPillarsAndTop": true
+    },
+    "dynamicPlayerHeadCollider": {
+      "baseHeadH": 33,
+      "helper": "getPlayerHeadHeight()",
+      "variesByCharacterAndPose": true
+    },
     "lanes": [
       { "id": 0, "namePt": "RUA 1 • FRENTE", "z": -35, "zMin": -80, "zMax": 10, "color": "#22d3ee" },
       { "id": 1, "namePt": "RUA 2 • FUNDO",  "z": 155, "zMin": 110, "zMax": 200, "color": "#e879f9" }
     ],
     "laneSwitchControls": ["W/Up + Dash", "S/Down + Dash", "KeyF", "LB/L1", "Touch RUA"],
     "cameraCalibrationPanel": {
+      "requiresDevMode": true,
       "toggleKey": "Tab",
       "presets": ["calibrado", "semRotacao", "moderado", "audio"],
       "options": ["Plataformas 3D na Arena", "Fundo Parallax Lua na Arena", "Guias 3D de Enquadramento"]
@@ -232,14 +292,15 @@
     "labStations": [
       { "id": "armor_capsule",  "namePt": "Capsula de Armaduras 2.0",        "role": "equip_upgrade_and_set_synergy" },
       { "id": "weapon_forge",   "namePt": "Forja & Fusao Elemental 2.0",     "role": "craft_and_overclock_weapons" },
-      { "id": "skill_training", "namePt": "Treino de Habilidades & Desafios","role": "free_dummy_and_3_timed_drills" },
-      { "id": "attributes_hub", "namePt": "Central de Atributos 2.0",        "role": "allocate_str_agi_int_dex_luk_presets_respec" },
+      { "id": "skill_training", "namePt": "Treino de Habilidades & Desafios","role": "free_dummy_and_3_timed_drills_plus_tutorial" },
+      { "id": "attributes_hub", "namePt": "Central de Atributos 2.0",        "role": "allocate_vit_pwr_def_spd_luk_en_per_char" },
       { "id": "room_decor_hub", "namePt": "Oficina de Ornamentacao 2.0",     "role": "unlock_craft_and_filter_decor" }
     ],
     "labTimedDrills": [
-      { "id": "dps15",   "namePt": "Desafio DPS 15s",                  "durationSec": 15 },
-      { "id": "perfect", "namePt": "Mestre Perfect Release 30s (5/5)", "durationSec": 30, "goal": 5 },
-      { "id": "lane",    "namePt": "Troca de Rua & Precisao 20s (8/8)","durationSec": 20, "goal": 8 }
+      { "id": "dps15",    "namePt": "Desafio DPS 15s",                   "durationSec": 15 },
+      { "id": "perfect",  "namePt": "Mestre Perfect Release 30s (5/5)",  "durationSec": 30, "goal": 5 },
+      { "id": "lane",     "namePt": "Troca de Rua & Precisao 20s (8/8)", "durationSec": 20, "goal": 8 },
+      { "id": "tutorial", "namePt": "Tutorial Basico 3D (Movimentos)",   "durationSec": null }
     ],
     "forgeRecipes": [
       "weapon_volt_buster",
@@ -265,17 +326,36 @@
     }
   },
   "attributesSystem": {
+    "version": "2.0_six_stats_per_char",
+    "intRemoved": true,
+    "independentPerCharacter": true,
+    "starterProfiles": {
+      "aix": { "VIT": 1, "PWR": 3, "DEF": 0, "SPD": 1, "LUK": 0, "EN": 0 },
+      "aiz": { "VIT": 1, "PWR": 1, "DEF": 0, "SPD": 3, "LUK": 0, "EN": 0 }
+    },
     "stats": [
-      { "id": "FOR", "namePt": "Forca",        "focus": "Dano fisico, espada, impacto de carga e quebra de guarda" },
-      { "id": "AGI", "namePt": "Agilidade",    "focus": "Velocidade de corrida, dash, cadencia e mobilidade" },
-      { "id": "INT", "namePt": "Inteligencia", "focus": "Dano elemental, velocidade de carga e habilidades" },
-      { "id": "DEX", "namePt": "Destreza",     "focus": "Critico tecnico, controle fino, cancelamentos e esquiva" },
-      { "id": "LUK", "namePt": "Sorte",        "focus": "Chance de critico, drop raro de chefes e craft especial" }
+      { "id": "VIT", "namePt": "Integridade (HP)",   "focus": "Aumenta HP maximo (32 base ate 80 HP) e resistencia vital" },
+      { "id": "PWR", "namePt": "Potencia (FOR)",     "focus": "Dano fisico e impacto de carga (ate +58% ATQ)" },
+      { "id": "DEF", "namePt": "Blindagem (DEF)",    "focus": "Reducao de dano sofrido (ate -36%) e frames de invul (ate +24f)" },
+      { "id": "SPD", "namePt": "Propulsao (AGI)",    "focus": "Velocidade de corrida e dash (ate +36%)" },
+      { "id": "LUK", "namePt": "Processamento (LUK)","focus": "Critico (4%->42%, x1.35->x1.80), janela Perfect Release (+12f), drop raro (+25%) e pecas bonus (+45%)" },
+      { "id": "EN",  "namePt": "Nucleo (EN)",        "focus": "Ativa (Nv>=1, +15% ate +120%) armas/armaduras de chefes, carga (+25%) e dano elemental (+35%)" }
     ],
-    "presets": ["Guerreiro", "Velocista", "Elemental", "Equilibrado"],
+    "presets": [
+      { "id": "striker",   "namePt": "POTENCIA",    "order": ["PWR", "LUK", "PWR", "VIT", "EN"] },
+      { "id": "speedster", "namePt": "PROPULSAO",   "order": ["SPD", "LUK", "SPD", "PWR", "VIT"] },
+      { "id": "tank",      "namePt": "BLINDADO",    "order": ["VIT", "DEF", "VIT", "DEF", "PWR"] },
+      { "id": "core",      "namePt": "NUCLEO BOSS", "order": ["EN", "PWR", "EN", "DEF", "LUK"] }
+    ],
+    "bossGearActivationRule": {
+      "requiredStat": "EN",
+      "minLevel": 1,
+      "activationBonusPct": 15,
+      "maxBonusPct": 120
+    },
     "freeRespec": true,
     "curveStatus": "normalized_approved_implemented",
-    "normalizationNotes": "Serie continua 1 / 1.5 / 2 / 3 / 4.5 / 7 em potencias de 10: Nv 1-4 = [1,2,3,4], Nv 13 corrigido de 13 para 135, Nv 42-47 normalizado para 10M-70M e Nv 48-50 para 100M-200M.",
+    "normalizationNotes": "Serie continua 1 / 1.5 / 2 / 3 / 4.5 / 7 em potencias de 10 (aceita Nv 0 -> 1 custando 1 pt): Nv 1-4 = [1,2,3,4], Nv 13 corrigido de 13 para 135, Nv 42-47 normalizado para 10M-70M e Nv 48-50 para 100M-200M.",
     "costCurveNormalized": {
       "1": 1,
       "2": 2,

@@ -20,6 +20,9 @@ import {
   makeStarterOwnedDecor, loadPlayerRoomLayout,
 } from './RoomDecorSystem.js';
 import { getComboRunSummary } from './ComboSystem.js';
+import {
+  buildLinearEncounter, rollEncounterLoot, getFieldDifficulty, ITEM_RARITIES,
+} from './FieldProgressionSystem.js';
 
 export const PROG_STORAGE_KEY = 'aixProgress1';
 
@@ -368,6 +371,8 @@ const DEFAULT_PROG = () => {
     bossesDefeated: 0,
     encounteredBosses: [],
     defeatedBosses: [],
+    linearField: 1,
+    stageInField: 'miniboss', // 'miniboss' -> 'greatboss' -> linearField + 1
   };
 };
 
@@ -408,6 +413,9 @@ export const runRewards = {
   playerAfter: { level: 1, xp: 0, nextXp: 100 },
   droppedPart: null, // { id, isNew, bonusXp, scrapBonus }
   droppedMaterials: [], // [{ id, qty }]
+  rarityDrops: [], // [{ type, id, pt, en, qty, rarity, rarityPt, rarityEn, rarityColor, rarityBg, isNew }]
+  encounter: null,
+  nextEncounterPreview: null,
   bossId: 'redscar',
   partProgress: [],  // [{ slot, partId, namePt, nameEn, element, gainedXp, beforeLv, afterLv, beforeXp, afterXp, nextXp, leveledUp }]
   noDamage: true,
@@ -510,6 +518,8 @@ function loadProg() {
           },
           ownedParts: owned,
           equipped: eq,
+          linearField: Math.max(1, Number(p.linearField) || 1),
+          stageInField: p.stageInField === 'greatboss' ? 'greatboss' : 'miniboss',
         };
         return;
       }
@@ -566,6 +576,9 @@ export function resetRunRewards() {
   runRewards.playerAfter = { level: PROG.level, xp: PROG.xp, nextXp: xpForNextLevel(PROG.level) };
   runRewards.droppedPart = null;
   runRewards.droppedMaterials = [];
+  runRewards.rarityDrops = [];
+  runRewards.encounter = G.encounter ? { ...G.encounter } : null;
+  runRewards.nextEncounterPreview = null;
   runRewards.bossId = 'redscar';
   runRewards.partProgress = [];
   runRewards.noDamage = true;
@@ -781,6 +794,23 @@ export function getBossRosterProgress() {
   return { list, defeatedCount, totalCount: list.length };
 }
 
+export function getLinearProgress() {
+  const fieldNum = Math.max(1, Number(PROG.linearField) || 1);
+  const stageInField = PROG.stageInField === 'greatboss' ? 'greatboss' : 'miniboss';
+  return {
+    fieldNum,
+    stageInField,
+    fieldDiff: getFieldDifficulty(fieldNum),
+  };
+}
+
+export function prepareCurrentEncounter({ is2P = false, forcedTier = null } = {}) {
+  const lp = getLinearProgress();
+  const enc = buildLinearEncounter(lp.fieldNum, lp.stageInField, { is2P, forcedTier });
+  G.encounter = enc;
+  return enc;
+}
+
 export function settleBossVictory(bossMeta = REDSCAR_META, fightFrames = combatTelemetry.fightFrames) {
   if (G.lab || runRewards.bossRewarded) return runRewards;
   runRewards.bossRewarded = true;
@@ -810,13 +840,15 @@ export function settleBossVictory(bossMeta = REDSCAR_META, fightFrames = combatT
   const weaknessBonusXp = Math.round(subtotalXp * (weaknessBonusPct / 100));
   const noDamageBonusPct = runRewards.noDamage ? 20 : 0;
 
-  // Pontuação competitiva escalada pelo nível de dificuldade + multiplicador de Combo
+  // Pontuação competitiva escalada pela dificuldade linear do Field (0.75 por Field + 0.50 Greatboss) + Combo
+  const enc = G.encounter || prepareCurrentEncounter();
+  const fieldScoreMult = Math.max(0.75, Number(enc.scoreMult) || 0.75);
   const combo = getComboRunSummary();
   const speedPrecisionBonus = Math.max(0, Math.round((90 - Math.min(90, timeSec)) * 2.2));
   const rawScore = (tier.baseScore + speedPrecisionBonus) * (1 + (noDamageBonusPct + weaknessBonusPct) / 100);
   const comboBonusScore = Math.round(rawScore * Math.max(0, (combo.bestMult || 1) - 1)) + (combo.totalComboScore || 0);
-  const finalScore = Math.max(100, Math.round((rawScore + comboBonusScore) * (diff.scoreMult || 1)));
-  const totalXp = Math.max(50, Math.round((subtotalXp + weaknessBonusXp) * (diff.xpMult || 1)));
+  const finalScore = Math.max(100, Math.round((rawScore + comboBonusScore) * (diff.scoreMult || 1) * fieldScoreMult));
+  const totalXp = Math.max(50, Math.round((subtotalXp + weaknessBonusXp) * (diff.xpMult || 1) * Math.max(0.75, fieldScoreMult)));
 
   runRewards.timeSec = timeSec;
   runRewards.baseXp = baseXp;
@@ -849,26 +881,59 @@ export function settleBossVictory(bossMeta = REDSCAR_META, fightFrames = combatT
   cp.attrPoints = attrPtsBefore + attrPtsVictory;
   syncActiveCharProg();
 
-  // Materiais dropados do chefe (para Forja de Armas e Ornamentação da Sala)
+  // Drops por Raridade (Comum / Incomum / Raro / Legendário) conforme Miniboss ou Greatboss (Fácil / Intermediário / Difícil)
   PROG.materials = PROG.materials || makeStarterMaterials();
+  PROG.consumables = PROG.consumables || makeStarterConsumables();
+  const rolledLoot = rollEncounterLoot(enc, attrBonus.dropLuckBonus || 0);
   const droppedMats = [];
-  const pyroQty = 1 + (diff.code === 'x' || diff.code === 'h' ? 1 : 0);
-  PROG.materials.pyro_shard = (PROG.materials.pyro_shard || 0) + pyroQty;
-  droppedMats.push({ id: 'pyro_shard', qty: pyroQty });
-  PROG.materials.titanium_alloy = (PROG.materials.titanium_alloy || 0) + 1;
-  droppedMats.push({ id: 'titanium_alloy', qty: 1 });
-  if (Math.random() < 0.55 + (attrBonus.dropLuckBonus || 0)) {
-    const extraKeys = ['plasma_core', 'cryo_crystal', 'volt_coil'];
-    const ek = extraKeys[Math.floor(Math.random() * extraKeys.length)];
-    PROG.materials[ek] = (PROG.materials[ek] || 0) + 1;
-    droppedMats.push({ id: ek, qty: 1 });
+  const rarityDrops = [];
+
+  for (const item of rolledLoot) {
+    const entry = { ...item, isNew: false };
+    if (item.type === 'material') {
+      PROG.materials[item.id] = (PROG.materials[item.id] || 0) + (item.qty || 1);
+      droppedMats.push({ id: item.id, qty: item.qty || 1 });
+    } else if (item.type === 'consumable') {
+      PROG.consumables[item.id] = (PROG.consumables[item.id] || 0) + (item.qty || 1);
+    } else if (item.type === 'scrap') {
+      const bonusScrap = Math.round((item.qty || 25) * Math.max(1, enc.fieldDiff));
+      PROG.scrap += bonusScrap;
+      runRewards.scrapGained += bonusScrap;
+      entry.qty = bonusScrap;
+    } else if (item.type === 'part' && PART_CATALOG[item.id]) {
+      if (!PROG.ownedParts[item.id]) {
+        PROG.ownedParts[item.id] = { level: 1, xp: 0 };
+        entry.isNew = true;
+      } else {
+        PROG.scrap += 35;
+        runRewards.scrapGained += 35;
+      }
+    } else if (item.type === 'legend_bundle') {
+      PROG.scrap += 200;
+      runRewards.scrapGained += 200;
+      PROG.materials.boss_core = (PROG.materials.boss_core || 0) + 3;
+      droppedMats.push({ id: 'boss_core', qty: 3 });
+      entry.isNew = true;
+    }
+    rarityDrops.push(entry);
   }
   runRewards.droppedMaterials = droppedMats;
+  runRewards.rarityDrops = rarityDrops;
+  runRewards.encounter = { ...enc };
+
+  // Progressão Linear: Miniboss -> Greatboss -> Próximo Field (+0.75 dificuldade)
+  if (enc.stageInField === 'miniboss') {
+    PROG.stageInField = 'greatboss';
+  } else {
+    PROG.linearField = Math.max(1, Number(PROG.linearField) || 1) + 1;
+    PROG.stageInField = 'miniboss';
+  }
+  runRewards.nextEncounterPreview = getLinearProgress();
 
   grantPlayerXP(totalXp);
   runRewards.attrPtsGained = Math.max(0, (PROG.attrPoints || 0) - attrPtsBefore);
   grantEquippedPartsXP(totalXp);
-  runRewards.droppedPart = rollBossPartDrop(bossMeta);
+  runRewards.droppedPart = enc.tier === 'easy' ? null : rollBossPartDrop(bossMeta);
 
   saveProg();
 

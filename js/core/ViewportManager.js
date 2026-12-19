@@ -1,19 +1,76 @@
 /**
  * ViewportManager — casca da tela (16:9 paisagem / 9:16 retrato), escala pixel art e fullscreen.
+ * Corrigido para mobile (Android/iOS): usa visualViewport/clientWidth reais, posicionamento exato
+ * em pixels ao rotacionar e re-fit em múltiplos passos para evitar zoom-in ou recorte no fullscreen.
  */
 
 import { G } from './GameState.js';
 
 let _relayoutCb = null;
 let _layoutResetCb = null;
+let _fsBusy = false;
+let _fitTimers = [];
 
 export function setViewportCallbacks({ onRelayout, onLayoutChange } = {}) {
   if (typeof onRelayout === 'function') _relayoutCb = onRelayout;
   if (typeof onLayoutChange === 'function') _layoutResetCb = onLayoutChange;
 }
 
-export const lpt = (e) =>
-  G.ROT ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY };
+/**
+ * Retorna a largura e altura reais da área visível do navegador (imune ao bug de
+ * innerWidth/innerHeight desatualizados durante transição de fullscreen e rotação mobile).
+ */
+export function getViewportSize() {
+  const vv = window.visualViewport;
+  const de = document.documentElement;
+  const cw = Math.round((de && de.clientWidth) || window.innerWidth || 1280);
+  const ch = Math.round((de && de.clientHeight) || window.innerHeight || 720);
+  let w = cw;
+  let h = ch;
+  if (vv && vv.width > 0 && vv.height > 0) {
+    // Usa o menor entre visualViewport e clientWidth para nunca estourar a área visível (evita zoom-in/recorte mobile)
+    w = Math.round(cw > 0 ? Math.min(cw, vv.width) : vv.width);
+    h = Math.round(ch > 0 ? Math.min(ch, vv.height) : vv.height);
+  }
+  return { w: Math.max(240, w), h: Math.max(240, h) };
+}
+
+export const lpt = (e) => {
+  if (!G.ROT) return { x: e.clientX, y: e.clientY };
+  const { w } = getViewportSize();
+  return { x: e.clientY, y: w - e.clientX };
+};
+
+/**
+ * Converte um PointerEvent/MouseEvent diretamente para o espaço de coordenadas
+ * (spaceW x spaceH) do canvas principal usando getBoundingClientRect() real,
+ * funcionando com precisão tanto em PC quanto em celular (normal ou rotacionado 90°).
+ */
+export function canvasPoint(e, spaceW, spaceH) {
+  const cv = G.cv;
+  if (cv && typeof cv.getBoundingClientRect === 'function') {
+    const r = cv.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      if (!G.ROT) {
+        return {
+          x: ((e.clientX - r.left) * spaceW) / r.width,
+          y: ((e.clientY - r.top) * spaceH) / r.height,
+        };
+      }
+      // Quando #app está rotacionado +90° (transform: rotate(90deg)),
+      // +X local aponta para baixo (r.top -> r.bottom) e +Y local aponta para a esquerda (r.right -> r.left).
+      return {
+        x: ((e.clientY - r.top) * spaceW) / r.height,
+        y: ((r.right - e.clientX) * spaceH) / r.width,
+      };
+    }
+  }
+  const lp = lpt(e);
+  return {
+    x: ((lp.x - G.CVR.x) * spaceW) / Math.max(1, G.CVR.w),
+    y: ((lp.y - G.CVR.y) * spaceH) / Math.max(1, G.CVR.h),
+  };
+}
 
 export const gameSize = () =>
   G.PORT
@@ -45,15 +102,32 @@ export function relayout() {
 }
 
 export function fit() {
-  G.ROT = !G.PORT && !G.ORLOCK && innerHeight > innerWidth * 1.05 ? 1 : 0;
-  G.AW = G.ROT ? innerHeight : innerWidth;
-  G.AH = G.ROT ? innerWidth : innerHeight;
+  try {
+    if (window.scrollX !== 0 || window.scrollY !== 0) window.scrollTo(0, 0);
+  } catch {}
+
+  const { w: vw, h: vh } = getViewportSize();
+  // Decide rotação apenas pela geometria REAL da viewport (nunca por flag otimista de lockOrient)
+  G.ROT = !G.PORT && vh > vw * 1.05 ? 1 : 0;
+  G.AW = G.ROT ? vh : vw;
+  G.AH = G.ROT ? vw : vh;
+
   const app = document.getElementById('app');
   if (app) {
     app.style.width = G.AW + 'px';
     app.style.height = G.AH + 'px';
+    app.style.top = '0px';
     app.classList.toggle('rot', !!G.ROT);
+    if (G.ROT) {
+      app.style.left = vw + 'px';
+      app.style.transformOrigin = '0 0';
+      app.style.transform = 'rotate(90deg)';
+    } else {
+      app.style.left = '0px';
+      app.style.transform = 'none';
+    }
   }
+
   const sz = gameSize();
   if (sz.w !== G.W || sz.h !== G.H) {
     G.W = sz.w;
@@ -62,23 +136,59 @@ export function fit() {
   } else {
     setRes(G.RES);
   }
+
   const s = Math.min(G.AW / G.HD_W, G.AH / G.HD_H);
-  const w = Math.floor(G.HD_W * s);
-  const h = Math.floor(G.HD_H * s);
+  const w = Math.max(1, Math.floor(G.HD_W * s));
+  const h = Math.max(1, Math.floor(G.HD_H * s));
+  const lx = ((G.AW - w) / 2) | 0;
+  const ly = ((G.AH - h) / 2) | 0;
   G.cv.style.width = w + 'px';
   G.cv.style.height = h + 'px';
-  G.cv.style.left = (((G.AW - w) / 2) | 0) + 'px';
-  G.cv.style.top = (((G.AH - h) / 2) | 0) + 'px';
-  G.CVR = { x: ((G.AW - w) / 2) | 0, y: ((G.AH - h) / 2) | 0, w, h };
+  G.cv.style.left = lx + 'px';
+  G.cv.style.top = ly + 'px';
+  G.CVR = { x: lx, y: ly, w, h };
+
   document.documentElement.style.setProperty(
     '--u',
     Math.max(0.7, Math.min(1.4, G.PORT ? G.AW / 390 : G.AH / 400)).toFixed(3)
   );
 }
 
+/**
+ * Reaplica fit() em múltiplos instantes após transições de fullscreen ou rotação mobile,
+ * garantindo que o canvas nunca fique preso em dimensões intermediárias / zoom-in.
+ */
+export function syncFullscreenUI() {
+  const fs = isFullscreen();
+  const btn = document.getElementById('mob-fs-btn');
+  if (btn) {
+    btn.classList.toggle('active', fs);
+    btn.setAttribute('aria-pressed', fs ? 'true' : 'false');
+  }
+}
+
+export function scheduleFit() {
+  syncFullscreenUI();
+  for (const id of _fitTimers) clearTimeout(id);
+  _fitTimers = [];
+  fit();
+  requestAnimationFrame(fit);
+  for (const ms of [80, 220, 450]) {
+    _fitTimers.push(setTimeout(fit, ms));
+  }
+}
+
 export function useSize(inGame) {
   G.INGAME = inGame;
   fit();
+}
+
+export function isFullscreen() {
+  return !!(
+    document.fullscreenElement ||
+    document.webkitFullscreenElement ||
+    document.msFullscreenElement
+  );
 }
 
 export function lockOrient(m) {
@@ -90,11 +200,12 @@ export function lockOrient(m) {
 }
 
 export async function goFull() {
+  if (_fsBusy) return;
+  _fsBusy = true;
   const de = document.documentElement;
   const app = document.getElementById('app');
-  const fsEl = document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement;
   try {
-    if (!fsEl) {
+    if (!isFullscreen()) {
       const target = de || app;
       if (target && target.requestFullscreen) {
         await target.requestFullscreen({ navigationUI: 'hide' });
@@ -105,9 +216,38 @@ export async function goFull() {
       }
     }
   } catch {}
-  try { window.scrollTo(0, 1); } catch {}
-  G.ORLOCK = await lockOrient(G.PORT ? 'portrait' : 'landscape');
-  fit();
+  try {
+    if (isFullscreen()) {
+      G.ORLOCK = await lockOrient(G.PORT ? 'portrait' : 'landscape');
+    }
+  } catch {}
+  _fsBusy = false;
+  scheduleFit();
+}
+
+export async function exitFull() {
+  if (_fsBusy) return;
+  _fsBusy = true;
+  try {
+    if (document.exitFullscreen && document.fullscreenElement) {
+      await document.exitFullscreen();
+    } else if (document.webkitExitFullscreen && document.webkitFullscreenElement) {
+      document.webkitExitFullscreen();
+    } else if (document.msExitFullscreen && document.msFullscreenElement) {
+      document.msExitFullscreen();
+    }
+  } catch {}
+  G.ORLOCK = false;
+  _fsBusy = false;
+  scheduleFit();
+}
+
+export function toggleFullscreen() {
+  if (isFullscreen()) {
+    return exitFull();
+  }
+  G.FSDONE = 1;
+  return goFull();
 }
 
 export function setLayout(mode) {
@@ -117,35 +257,29 @@ export function setLayout(mode) {
   document.body.classList.toggle('port', G.PORT);
   fit();
   if (_layoutResetCb) _layoutResetCb();
-  fit();
+  scheduleFit();
 }
 
 export function toggleOrient() {
   setLayout(G.PORT ? 'land' : 'port');
-  G.FSDONE = 1;
-  goFull();
+  if (isFullscreen()) {
+    lockOrient(G.PORT ? 'portrait' : 'landscape').finally(scheduleFit);
+  }
 }
 
 export function initViewportListeners() {
   const isTouchDevice = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-  const tryAutoFull = () => {
-    const fsEl = document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement;
-    if (!G.FSDONE || (isTouchDevice && !fsEl)) {
-      G.FSDONE = 1;
-      goFull();
-    }
-  };
-  ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'].forEach((ev) =>
-    addEventListener(ev, tryAutoFull, { passive: true })
-  );
-  document.addEventListener('fullscreenchange', () => setTimeout(fit, 120));
-  document.addEventListener('webkitfullscreenchange', () => setTimeout(fit, 120));
   if (isTouchDevice) {
     document.body.classList.add('touch');
   }
   addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true });
-  addEventListener('resize', fit);
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
-  addEventListener('orientationchange', () => setTimeout(fit, 150));
-  fit();
+  document.addEventListener('fullscreenchange', scheduleFit);
+  document.addEventListener('webkitfullscreenchange', scheduleFit);
+  addEventListener('resize', scheduleFit);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', scheduleFit);
+    window.visualViewport.addEventListener('scroll', fit);
+  }
+  addEventListener('orientationchange', scheduleFit);
+  scheduleFit();
 }

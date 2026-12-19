@@ -5,11 +5,13 @@
 
 import { G } from './GameState.js';
 import { AU } from './AudioEngine.js';
-import { CFG, KM, KS, captureState, cfgOpen, optConfirm, renderCfg, updateLiveGamepadUI, applyInputDevice, $$ } from './ConfigManager.js';
-import { fit, lpt, toggleOrient } from './ViewportManager.js';
+import { CFG, KM, KS, captureState, cfgOpen, cfgKey, cfgPad, optConfirm, renderCfg, updateLiveGamepadUI, applyInputDevice, $$ } from './ConfigManager.js';
+import { fit, lpt, canvasPoint, toggleOrient, toggleFullscreen } from './ViewportManager.js';
 import { initInputMode, setInputMode } from './InputHints.js';
 import { PokiAdapter } from '../platform/PokiAdapter.js';
 import { toggleRushCalibDrawer } from './RushStage3D.js';
+import { handleMultiplayerKey, pollMultiplayerInputs } from '../net/MultiplayerManager.js';
+import { isMultiplayerLobbyOpen, lobbyKey } from '../ui/MultiplayerLobbyUI.js';
 import {
   pushDevCodeToken,
   mapKeyCodeToDevToken,
@@ -67,6 +69,10 @@ let _hooks = {
   victoryKey: () => false,
   victoryPad: () => false,
   victoryPointer: () => false,
+  pauseKey: () => false,
+  pausePad: () => false,
+  pausePointer: () => false,
+  pauseHover: () => false,
   startKey: () => {},
   toMenu: () => {},
   resetGameplay: () => {},
@@ -105,6 +111,7 @@ export function clearInputs() {
 
 export function pollPad() {
   if (PokiAdapter.inBreak) return;
+  pollMultiplayerInputs();
 
   // Atualiza ao vivo a tela de Opções > Joystick mesmo quando nenhum botão foi apertado ainda
   if (cfgOpen()) {
@@ -140,13 +147,8 @@ export function pollPad() {
   }
 
   if (cfgOpen()) {
-    const bb = B(1) || A('O');
-    if (bb && !PG.cb) {
-      optConfirm();
-      PG.mback = true;
-      PG.mok = true;
-    }
-    PG.cb = bb;
+    setInputMode('gp', gp);
+    cfgPad(gp, B, dirs);
     PG.mok = PG.mok || B(0) || B(9) || A('J') || A('P');
     return;
   }
@@ -154,6 +156,11 @@ export function pollPad() {
   if (G.scene == 'title') {
     if (hasGamepadActivity(gp, CFG.gdz)) setInputMode('gp', gp);
     _hooks.menuPad(gp, B);
+    return;
+  }
+
+  if (G.scene == 'play' && G.paused && _hooks.pausePad(gp, B)) {
+    setInputMode('gp', gp);
     return;
   }
 
@@ -266,9 +273,27 @@ export function initInputListeners() {
   addEventListener('keydown', (e) => {
     setInputMode('kb');
     if (PokiAdapter.inBreak) return;
+
+    // F11 controla EXCLUSIVAMENTE alternar modo Tela Cheia (entrar / sair) no PC
+    if (e.code === 'F11') {
+      e.preventDefault();
+      if (!e.repeat) toggleFullscreen();
+      return;
+    }
+
+    // Tecla ESC intencionalmente sem função no jogo
+    if (e.code === 'Escape') {
+      e.preventDefault();
+      return;
+    }
+
     if (!e.repeat && !captureState.capK && !(G.scene === 'title' && G.MS && G.MS.scr === 'reg')) {
       const devTok = mapKeyCodeToDevToken(e.code);
       if (devTok) pushDevCodeToken(devTok);
+    }
+    if (isMultiplayerLobbyOpen()) {
+      lobbyKey(e);
+      return;
     }
     if (isConfirmMenuOpen()) {
       confirmMenuKey(e);
@@ -276,23 +301,25 @@ export function initInputListeners() {
     }
     if (captureState.capK) {
       e.preventDefault();
-      if (!e.repeat) captureState.capK(e.code);
-      return;
-    }
-    if (cfgOpen()) {
-      if (e.code == 'Escape') {
-        e.preventDefault();
-        if (captureState.capG) {
-          captureState.capG = null;
+      if (!e.repeat) {
+        if (e.code === 'Backspace') {
+          captureState.capK = null;
           renderCfg('ctl', false);
         } else {
-          optConfirm();
+          captureState.capK(e.code);
         }
       }
       return;
     }
+    if (cfgOpen()) {
+      cfgKey(e);
+      return;
+    }
     if (G.scene == 'title') {
       _hooks.menuKey(e);
+      return;
+    }
+    if (G.scene == 'play' && G.paused && _hooks.pauseKey(e)) {
       return;
     }
     if (G.scene == 'play' && _hooks.continueModalKey(e)) {
@@ -345,12 +372,12 @@ export function initInputListeners() {
         return;
       }
     }
-    if (G.scene == 'play' && G.hallDialog.active && e.code == 'Enter' && !e.repeat) {
+    if (G.scene == 'play' && G.hallDialog.active && (e.code == 'Enter' || e.code == 'NumpadEnter') && !e.repeat) {
       e.preventDefault();
       _hooks.confirmHallDialog();
       return;
     }
-    if (G.scene == 'play' && G.hallDialog.active && e.code == 'Escape' && !e.repeat) {
+    if (G.scene == 'play' && G.hallDialog.active && e.code == 'Backspace' && !e.repeat) {
       e.preventDefault();
       G.hallDialog.choice = 1;
       _hooks.confirmHallDialog();
@@ -366,6 +393,9 @@ export function initInputListeners() {
       toggleRushCalibDrawer();
       return;
     }
+    if (G.scene == 'play' && !G.paused && handleMultiplayerKey(e, true)) {
+      return;
+    }
     if (e.code === 'ArrowUp' || e.code === 'KeyW') G.K.U = 1;
     if (e.code === 'ArrowDown' || e.code === 'KeyS') G.K.DN = 1;
     const k = KM[e.code];
@@ -375,13 +405,18 @@ export function initInputListeners() {
       e.preventDefault();
     }
     if (sp == 'M') AU.mute();
-    if (sp == 'P' && !e.repeat) _hooks.startKey();
+    // ENTER / NumpadEnter sempre funciona como botão START (iniciar, pausar e despausar o jogo)
+    if ((sp == 'P' || e.code == 'Enter' || e.code == 'NumpadEnter') && !e.repeat) {
+      e.preventDefault();
+      _hooks.startKey();
+      return;
+    }
     if (sp == 'T' && G.scene == 'play') _hooks.resetGameplay();
     if (sp == 'O' && G.scene == 'play' && !e.repeat) requestReturnToMenu();
-    if (e.code == 'Enter' && sp != 'P' && G.scene != 'play' && !e.repeat) _hooks.startKey();
   });
 
   addEventListener('keyup', (e) => {
+    if (handleMultiplayerKey(e, false)) return;
     if (e.code === 'ArrowUp' || e.code === 'KeyW') G.K.U = 0;
     if (e.code === 'ArrowDown' || e.code === 'KeyS') G.K.DN = 0;
     const k = KM[e.code];
@@ -418,8 +453,37 @@ export function initInputListeners() {
       return;
     }
     if (G.scene == 'play') {
+      if (G.paused && _hooks.pausePointer(e)) return;
       if (_hooks.continueModalPointer(e)) return;
       if (_hooks.victoryPointer(e)) return;
+      if (G.hallDialog.active) {
+        if (e && e.preventDefault) e.preventDefault();
+        const pt = canvasPoint(e, G.W, G.H);
+        const lx = pt.x;
+        const ly = pt.y;
+        const rects = G.hallDialog.rects;
+        const inR = (r) => r && lx >= r.x && lx <= r.x + r.w && ly >= r.y && ly <= r.y + r.h;
+        if (rects && inR(rects.confirm)) {
+          G.hallDialog.choice = 0;
+          _hooks.confirmHallDialog();
+          return;
+        }
+        if (rects && inR(rects.cancel)) {
+          G.hallDialog.choice = 1;
+          _hooks.confirmHallDialog();
+          return;
+        }
+        // Fallback geométrico apenas se rects ainda não foram calculados no 1º frame
+        if (!rects) {
+          const bw = Math.min(252, G.W - 24);
+          const bx = G.W - bw - 8;
+          if (lx >= bx && lx <= bx + bw) {
+            G.hallDialog.choice = lx < bx + bw * 0.5 ? 0 : 1;
+            _hooks.confirmHallDialog();
+          }
+        }
+        return;
+      }
       if (G.bagOpen && _hooks.bagPointer(e)) return;
       if (G.labModal && _hooks.labModalPointer(e)) return;
       if (G.shopOpen && _hooks.shopPointer(e)) return;
@@ -435,25 +499,37 @@ export function initInputListeners() {
         return;
       }
     }
-    if (G.hallDialog.active) {
-      const pos = lpt(e);
-      const lx = ((pos.x - G.CVR.x) * G.W) / Math.max(1, G.CVR.w);
-      G.hallDialog.choice = lx < G.W / 2 ? 0 : 1;
-      _hooks.confirmHallDialog();
-      return;
-    }
     if (G.over > 90) {
       if (G.lab && _hooks.startLab) _hooks.startLab();
       else _hooks.resetGameplay();
     }
   };
 
+  // Hover de mouse sobre o Menu de Pausa e sobre CONFIRMAR / CANCELAR no diálogo do corredor
+  G.cv.onpointermove = (e) => {
+    if (!e || e.pointerType === 'touch') return;
+    if (G.scene === 'play' && G.paused) {
+      _hooks.pauseHover(e);
+      return;
+    }
+    if (G.scene !== 'play' || !G.hallDialog.active || !G.hallDialog.rects) return;
+    const pt = canvasPoint(e, G.W, G.H);
+    const inR = (r) => r && pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h;
+    if (inR(G.hallDialog.rects.confirm)) G.hallDialog.choice = 0;
+    else if (inR(G.hallDialog.rects.cancel)) G.hallDialog.choice = 1;
+  };
+
   initConfirmMenuUI();
 
-  if ($$('sta')) $$('sta').onclick = () => _hooks.startKey();
-  if ($$('sel')) $$('sel').onclick = () => requestReturnToMenu();
-  if ($$('rst')) $$('rst').onclick = () => { if (G.scene == 'play') { _hooks.resetGameplay(); G.paused = false; } };
-  if ($$('max')) $$('max').onclick = () => toggleOrient();
+  const blurBtn = () => {
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      try { document.activeElement.blur(); } catch {}
+    }
+  };
+  if ($$('sta')) $$('sta').onclick = () => { blurBtn(); _hooks.startKey(); };
+  if ($$('sel')) $$('sel').onclick = () => { blurBtn(); requestReturnToMenu(); };
+  if ($$('rst')) $$('rst').onclick = () => { blurBtn(); if (G.scene == 'play') { _hooks.resetGameplay(); G.paused = false; } };
+  if ($$('max')) $$('max').onclick = () => { blurBtn(); toggleOrient(); };
 
   // Menu mobile (3 barrinhas no topo direito: START, SELECT com confirmação, GIRAR, REINICIAR)
   const mobBtn = $$('mob-menu-btn');
@@ -470,6 +546,12 @@ export function initInputListeners() {
   }
   if ($$('mob-sta')) $$('mob-sta').onclick = () => { closeMobileDrawer(); _hooks.startKey(); };
   if ($$('mob-sel')) $$('mob-sel').onclick = () => { closeMobileDrawer(); requestReturnToMenu(); };
+  if ($$('mob-fs')) $$('mob-fs').onclick = () => { closeMobileDrawer(); toggleFullscreen(); };
+  if ($$('mob-fs-btn')) $$('mob-fs-btn').onclick = (e) => {
+    e.stopPropagation();
+    closeMobileDrawer();
+    toggleFullscreen();
+  };
   if ($$('mob-max')) $$('mob-max').onclick = () => { closeMobileDrawer(); toggleOrient(); };
   if ($$('mob-rst')) $$('mob-rst').onclick = () => {
     closeMobileDrawer();

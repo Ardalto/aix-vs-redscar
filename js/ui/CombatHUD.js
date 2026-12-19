@@ -76,8 +76,37 @@ export function hudAiz(x, y, life, ch) {
   }
 }
 
+export function hudPlFor(charObj, x, y, l, c) {
+  (charObj && charObj.id == 'aiz' ? hudAiz : hudAix)(x, y, l, c);
+}
+
 export function hudPl(x, y, l, c) {
-  (G.CUR && G.CUR.id == 'aiz' ? hudAiz : hudAix)(x, y, l, c);
+  hudPlFor(G.CUR, x, y, l, c);
+}
+
+export function drawP2CompactHUD(x = 4, y = 198) {
+  if (!G.mp || !G.mp.active || !G.p2) return;
+  const p2 = G.p2;
+  const char2 = G.CUR2 || G.CH.aiz;
+  const maxHp = Math.max(1, p2.maxHp || getPlayerMaxHp());
+  const ratio = Math.max(0, Math.min(1, (p2.dh || 0) / maxHp));
+  const bw = 114, bh = 28;
+
+  G.g.fillStyle = 'rgba(6, 18, 36, 0.86)';
+  G.g.fillRect(x, y, bw, bh);
+  G.g.strokeStyle = '#38bdf8';
+  G.g.lineWidth = 1;
+  G.g.strokeRect(x + 0.5, y + 0.5, bw - 1, bh - 1);
+
+  const label = p2.dead
+    ? `P2 REVIVE ${Math.max(1, Math.ceil((p2.reviveTimer || 0) / 60))}S`
+    : `P2 ${(char2 && char2.nome ? char2.nome : 'AIZ').toUpperCase()}`;
+  ptx(label, x + 5, y + 4, p2.dead ? '#fde047' : '#7fe4ff', 1, 'left');
+
+  G.g.fillStyle = 'rgba(255,255,255,0.14)';
+  G.g.fillRect(x + 5, y + 15, bw - 10, 6);
+  G.g.fillStyle = p2.dead ? '#64748b' : '#38bdf8';
+  G.g.fillRect(x + 5, y + 15, Math.round((bw - 10) * ratio), 6);
 }
 
 export function hudBoss(x, y, life, pr) {
@@ -86,7 +115,8 @@ export function hudBoss(x, y, life, pr) {
   if (!I || !I.naturalWidth) return;
   G.g.drawImage(I, x, y);
   if (P && P.naturalWidth) {
-    const n = Math.ceil((Math.max(0, life) / 40) * 22 - 0.01);
+    const bossMax = Math.max(40, (G.v && G.v.maxHp) || 40);
+    const n = Math.ceil((Math.max(0, life) / bossMax) * 22 - 0.01);
     for (let i = 0; i < n && i < 22; i++) {
       const cx = x + 95 - 4 * i;
       if (i == 21) {
@@ -141,12 +171,32 @@ export function drawLivesBadge(x = 4, y = 98) {
   ptx(`x${lives}`, x + 23, y + 4, lives > 0 ? '#ffffff' : '#ff6b7a', 1, 'left');
 }
 
+export function drawFieldEncounterBadge() {
+  if (G.ph !== 'boss' || !G.encounter) return;
+  const enc = G.encounter;
+  const bw = 136, bh = 22;
+  const x = G.W - bw - 4;
+  const y = 84;
+  G.g.fillStyle = 'rgba(6, 16, 32, 0.86)';
+  G.g.fillRect(x, y, bw, bh);
+  G.g.fillStyle = enc.color || '#fb923c';
+  G.g.fillRect(x, y, bw, 1);
+  G.g.fillRect(x, y + bh - 1, bw, 1);
+  G.g.fillRect(x + bw - 2, y, 2, bh);
+  ptx(`FIELD ${enc.fieldNum} • DIFF ${enc.effectiveDiff.toFixed(2)}`, x + bw / 2, y + 3, '#e2f2ff', 1);
+  ptx(enc.badgePt, x + bw / 2, y + 12, enc.color || '#fde047', 1);
+}
+
 export function drawHUD() {
   hudPl(4, 4, G.p.dh, G.p.charge);
   drawLaneBadge(4, 83);
   if (G.ph == 'boss') {
     drawLivesBadge(4, 98);
     hudBoss(G.W - 144, 4, G.v.dh, G.v.pr);
+    drawFieldEncounterBadge();
     drawCombatScoreHUD();
+  }
+  if (G.mp && G.mp.active && G.p2) {
+    drawP2CompactHUD(4, G.H - 34);
   }
 }

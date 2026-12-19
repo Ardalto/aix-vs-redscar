@@ -10,7 +10,8 @@ import { CFG } from '../core/ConfigManager.js';
 import { AU, sfx } from '../core/AudioEngine.js';
 import { buildBoss } from './ScenesRenderer.js';
 import { getLaneZ, RushStage, getStageBoxHalfW } from '../core/RushStage3D.js';
-import { markBossEncountered } from '../systems/ProgressionSystem.js';
+import { markBossEncountered, prepareCurrentEncounter } from '../systems/ProgressionSystem.js';
+import { isMultiplayerActive } from '../net/MultiplayerManager.js';
 
 export function enterHallFromLB() {
   G.ph = 'hall';
@@ -119,7 +120,8 @@ export function finishHallBossEntry() {
   G.bossDeaths = 0;
   G.victoryCamera = false;
   if (G.continueModal) G.continueModal.active = false;
-  markBossEncountered('redscar');
+  const enc = prepareCurrentEncounter({ is2P: isMultiplayerActive() });
+  markBossEncountered(enc.bossId || 'redscar');
   AU.init();
   AU.music(1);
   G.S = []; G.eb = []; G.fires = []; G.parts = []; G.fxs = [];
@@ -129,9 +131,9 @@ export function finishHallBossEntry() {
   // A porta esquerda da Arena começa ABERTA (16) e fecha suavemente atrás do jogador (16 -> 0 a 8fps)
   G.bossDoorFrame = 16; G.bossDoorCloseTick = 0; G.door.o = 1; G.door.st = 0;
 
-  // RedScar cai de fora da tela; a barra de vida começa a preencher ao tocar o piso.
+  // Chefe cai de fora da tela com HP e tamanho exatos do Field / Miniboss / Greatboss sorteado (33,33%)
   v.x = Math.max(BOSS_WALL_INSET + BOSS_HALF_W, Math.min(W - BOSS_WALL_INSET - BOSS_HALF_W, W - 150));
-  v.y = -80; v.vx = 0; v.vy = 0; v.s = 'drop'; v.t = 0; v.hp = 40; v.dh = 0;
+  v.y = -80; v.vx = 0; v.vy = 0; v.s = 'drop'; v.t = 0; v.hp = enc.maxHp; v.maxHp = enc.maxHp; v.scale = enc.sizeScale; v.dh = 0;
   v.dead = 0; v.vis = 1; v.inv = 0; v.att = 0; v.rage = 0; v.pr = 0; v.f = -1; v.fl = 0; v.bar = 0;
   v.hc = 0; v.hct = 0; v.pend = 0; v.rfc = 0; v.air = 0; v.far = 0; v.cp = 0; v.ax = p.x;
 }

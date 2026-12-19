@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>AIX vs REDSCAR — Controle Mobile 2P</title>
+  <style>
+    :root {
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.42);
+      --bg: #050b18;
+      --panel: rgba(9, 24, 48, 0.9);
+    }
+    body.aix {
+      --accent: #f472b6;
+      --accent-glow: rgba(244, 114, 182, 0.42);
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at 50% 25%, #0c2142 0%, #050b18 75%);
+      color: #e8f6ff; font-family: "Segoe UI", system-ui, sans-serif;
+    }
+    #wrap {
+      display: flex; flex-direction: column; width: 100%; height: 100%;
+      padding: env(safe-area-inset-top, 8px) env(safe-area-inset-right, 12px) env(safe-area-inset-bottom, 10px) env(safe-area-inset-left, 12px);
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 6px 12px; border-radius: 12px; background: var(--panel);
+      border: 1.5px solid var(--accent); box-shadow: 0 0 18px var(--accent-glow);
+      flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; letter-spacing: 0.6px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+    .dot.ok { background: #4ade80; box-shadow: 0 0 10px #4ade80; }
+    .dot.err { background: #f43f5e; box-shadow: 0 0 10px #f43f5e; }
+    .hud-mid { display: flex; align-items: center; gap: 10px; flex: 1; max-width: 340px; }
+    .hp-bar { flex: 1; height: 10px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; border: 1px solid rgba(255,255,255,0.2); }
+    .hp-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #4ade80, var(--accent)); transition: width 0.12s; }
+    .pill {
+      padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 700;
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); color: #e2f2ff;
+    }
+    .top-btns { display: flex; gap: 6px; }
+    .tbtn {
+      padding: 6px 10px; border-radius: 8px; border: 1px solid var(--accent);
+      background: rgba(14, 42, 78, 0.88); color: #fff; font-weight: 700; font-size: 12px; cursor: pointer;
+    }
+    .tbtn:active { transform: scale(0.95); background: var(--accent); color: #050b18; }
+
+    #pad {
+      flex: 1; display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 10px; gap: 12px; position: relative;
+    }
+    .zone-left {
+      display: flex; align-items: center; justify-content: center;
+      width: min(44vw, 240px); height: min(44vw, 240px); position: relative;
+    }
+    #stick-base {
+      width: 100%; height: 100%; border-radius: 50%;
+      background: radial-gradient(circle, rgba(16, 46, 84, 0.85), rgba(6, 18, 38, 0.95));
+      border: 2.5px solid var(--accent); box-shadow: inset 0 0 24px var(--accent-glow), 0 0 22px var(--accent-glow);
+      position: relative; display: flex; align-items: center; justify-content: center;
+    }
+    #stick-knob {
+      width: 42%; height: 42%; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #ffffff, var(--accent) 55%, #0c2b54);
+      border: 2px solid #ffffff; box-shadow: 0 4px 18px rgba(0,0,0,0.65);
+      pointer-events: none; transition: transform 0.03s linear;
+    }
+    .zone-center {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    }
+    .cbtn {
+      padding: 10px 18px; border-radius: 999px; border: 1.5px solid rgba(148, 197, 232, 0.55);
+      background: rgba(9, 25, 48, 0.88); color: #e2f2ff; font-weight: 800; font-size: 12px; letter-spacing: 0.8px;
+    }
+    .cbtn.on { background: var(--accent); color: #050b18; border-color: #fff; }
+    .zone-right {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px;
+      width: min(44vw, 256px); height: min(44vw, 256px); align-items: center; justify-items: center;
+    }
+    .abtn {
+      width: 100%; height: 100%; max-width: 112px; max-height: 112px; border-radius: 50%;
+      border: 2.5px solid var(--accent); background: radial-gradient(circle at 35% 25%, rgba(30, 84, 146, 0.92), rgba(7, 20, 42, 0.96));
+      color: #ffffff; font-weight: 900; font-size: 15px; letter-spacing: 0.6px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.55), 0 0 14px var(--accent-glow);
+    }
+    .abtn small { font-size: 10px; opacity: 0.78; font-weight: 700; }
+    .abtn.on { transform: scale(0.92); background: var(--accent); color: #041020; border-color: #ffffff; box-shadow: 0 0 26px var(--accent); }
+    .abtn.btn-shoot { border-color: #f97316; }
+    .abtn.btn-shoot.on { background: #fb923c; }
+    .abtn.btn-jump { border-color: #4ade80; }
+    .abtn.btn-jump.on { background: #4ade80; }
+    .abtn.btn-dash { border-color: #38bdf8; }
+    .abtn.btn-lane { border-color: #e879f9; }
+    .abtn.btn-lane.on { background: #e879f9; }
+
+    #connect-panel {
+      position: fixed; inset: 0; z-index: 50; background: rgba(4, 10, 22, 0.95);
+      display: flex; align-items: center; justify-content: center; padding: 18px;
+    }
+    #connect-panel.hidden { display: none; }
+    .cbox {
+      width: 100%; max-width: 400px; padding: 20px; border-radius: 16px;
+      background: #081830; border: 2px solid var(--accent); box-shadow: 0 0 28px var(--accent-glow);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .cbox h2 { margin: 0; font-size: 18px; color: #9fe6ff; text-align: center; }
+    .cbox label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #b6d8f2; font-weight: 600; }
+    .cbox input, .cbox select {
+      padding: 10px 12px; border-radius: 8px; border: 1.5px solid #2b5b88;
+      background: #040d1d; color: #fff; font-size: 14px; font-weight: 700; touch-action: auto; user-select: text;
+    }
+    .cbox button {
+      padding: 12px; border-radius: 10px; border: none; font-size: 15px; font-weight: 800;
+      background: linear-gradient(90deg, #0ea5e9, #38bdf8); color: #041020; cursor: pointer;
+    }
+    #err-msg { font-size: 12px; color: #fda4af; text-align: center; min-height: 16px; }
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <header>
+      <div class="brand">
+        <span class="dot" id="st-dot"></span>
+        <span id="st-label">P2 • AIZ</span>
+      </div>
+      <div class="hud-mid">
+        <div class="hp-bar"><div class="hp-fill" id="hp-fill"></div></div>
+        <span class="pill" id="ping-pill">-- ms</span>
+      </div>
+      <div class="top-btns">
+        <button class="tbtn" id="btn-fs">TELA CHEIA</button>
+        <button class="tbtn" id="btn-cfg">SALA</button>
+      </div>
+    </header>
+
+    <main id="pad">
+      <div class="zone-left">
+        <div id="stick-base"><div id="stick-knob"></div></div>
+      </div>
+
+      <div class="zone-center">
+        <span class="pill" id="room-pill">SALA: ----</span>
+        <button class="cbtn" id="btn-pause">START / PAUSA</button>
+        <span class="pill" id="lane-pill">RUA 1</span>
+      </div>
+
+      <div class="zone-right">
+        <button class="abtn btn-lane" data-bit="128">RUA<small>TROCAR 3D</small></button>
+        <button class="abtn btn-shoot" data-bit="32">ATIRAR<small>SEGURE = CARGA</small></button>
+        <button class="abtn btn-dash" data-bit="64">DASH<small>ESQUIVA</small></button>
+        <button class="abtn btn-jump" data-bit="16">PULAR<small>2X PULO DUPLO</small></button>
+      </div>
+    </main>
+  </div>
+
+  <div id="connect-panel">
+    <div class="cbox">
+      <h2>CONTROLE SEM FIO — AIX vs REDSCAR</h2>
+      <label>CÓDIGO DA SALA
+        <input id="inp-room" value="RX-0000" maxlength="10" autocomplete="off">
+      </label>
+      <label>JOGADOR
+        <select id="inp-slot">
+          <option value="2" selected>Jogador 2 (P2 — AIZ)</option>
+          <option value="1">Jogador 1 (P1 — AIX)</option>
+        </select>
+      </label>
+      <label>SERVIDOR WEBSOCKET (AUTO-PREENCHIDO PELO QR CODE)
+        <input id="inp-ws" placeholder="ws://192.168.x.x:8080/ws">
+      </label>
+      <div id="err-msg"></div>
+      <button id="btn-connect">CONECTAR CONTROLE</button>
+    </div>
+  </div>
+
+  <script>
+    const BITS = { L: 1, R: 2, U: 4, DN: 8, J: 16, S: 32, D: 64, LANE: 128, PAUSE: 256 };
+    const qs = new URLSearchParams(location.search);
+    const defaultWs = location.protocol.startsWith('http')
+      ? `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`
+      : 'ws://192.168.0.100:8080/ws';
+
+    const state = {
+      room: (qs.get('room') || 'RX-0000').toUpperCase(),
+      slot: Number(qs.get('slot') || 2) === 1 ? 1 : 2,
+      wsUrl: qs.get('ws') || defaultWs,
+      stickMask: 0,
+      btnMask: 0,
+      lastSentMask: -1,
+      ws: null,
+      pingTs: 0,
+    };
+
+    const $ = (id) => document.getElementById(id);
+    $('inp-room').value = state.room;
+    $('inp-slot').value = String(state.slot);
+    $('inp-ws').value = state.wsUrl;
+    $('room-pill').textContent = 'SALA: ' + state.room;
+    $('st-label').textContent = state.slot === 1 ? 'P1 • AIX' : 'P2 • AIZ';
+    if (state.slot === 1) document.body.classList.add('aix');
+
+    let wakeLock = null;
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+      } catch {}
+    }
+
+    function setDot(cls, label) {
+      $('st-dot').className = 'dot ' + (cls || '');
+      if (label) $('st-label').textContent = label;
+    }
+
+    function sendMask(extraBit = 0, force = false) {
+      const mask = state.stickMask | state.btnMask | extraBit;
+      if (!force && mask === state.lastSentMask && !extraBit) return;
+      state.lastSentMask = mask;
+      if (state.ws && state.ws.readyState === 1) {
+        state.ws.send(JSON.stringify({ type: 'input', room: state.room, slot: state.slot, mask }));
+      }
+    }
+
+    function connect() {
+      state.room = ($('inp-room').value || 'RX-0000').trim().toUpperCase();
+      state.slot = Number($('inp-slot').value) === 1 ? 1 : 2;
+      state.wsUrl = ($('inp-ws').value || defaultWs).trim();
+      $('room-pill').textContent = 'SALA: ' + state.room;
+      document.body.classList.toggle('aix', state.slot === 1);
+      $('err-msg').textContent = 'Conectando...';
+
+      if (state.ws) { try { state.ws.close(); } catch {} }
+      try {
+        state.ws = new WebSocket(state.wsUrl);
+      } catch {
+        $('err-msg').textContent = 'Endereço WebSocket inválido.';
+        return;
+      }
+
+      state.ws.onopen = () => {
+        setDot('ok', `P${state.slot} CONECTADO`);
+        $('connect-panel').classList.add('hidden');
+        $('err-msg').textContent = '';
+        state.ws.send(JSON.stringify({
+          type: 'join', room: state.room, role: 'guest', clientType: 'phone', slot: state.slot,
+        }));
+        sendMask(0, true);
+        requestWakeLock();
+        if (navigator.vibrate) navigator.vibrate(45);
+      };
+
+      state.ws.onmessage = (ev) => {
+        let m;
+        try { m = JSON.parse(ev.data); } catch { return; }
+        if (m.type === 'pong' && state.pingTs) {
+          $('ping-pill').textContent = Math.max(1, Math.round(performance.now() - state.pingTs)) + ' ms';
+        } else if (m.type === 'rumble' && (!m.slot || m.slot === state.slot) && navigator.vibrate) {
+          navigator.vibrate(Math.min(350, Number(m.ms) || 100));
+        } else if (m.type === 'telemetry' && (!m.slot || m.slot === state.slot)) {
+          const pct = Math.max(0, Math.min(100, (m.hp / Math.max(1, m.maxHp)) * 100));
+          $('hp-fill').style.width = pct + '%';
+          $('lane-pill').textContent = m.lane === 1 ? 'RUA 2 (FUNDO)' : 'RUA 1 (FRENTE)';
+          document.body.classList.toggle('aix', m.char === 'aix');
+          setDot('ok', `P${state.slot} • ${(m.char || 'AIZ').toUpperCase()}`);
+        }
+      };
+
+      state.ws.onerror = () => {
+        setDot('err', 'ERRO REDE');
+        $('err-msg').textContent = 'Não foi possível conectar. Verifique se está no mesmo Wi-Fi/Hotspot do PC.';
+      };
+
+      state.ws.onclose = () => {
+        setDot('err', 'DESCONECTADO');
+        $('connect-panel').classList.remove('hidden');
+      };
+    }
+
+    // Ping periódico + heartbeat de input
+    setInterval(() => {
+      if (state.ws && state.ws.readyState === 1) {
+        state.pingTs = performance.now();
+        state.ws.send(JSON.stringify({ type: 'ping', t: state.pingTs }));
+      }
+    }, 2000);
+
+    // Analógico multi-touch
+    const base = $('stick-base');
+    const knob = $('stick-knob');
+    let stickPid = null;
+
+    function updateStick(e) {
+      const r = base.getBoundingClientRect();
+      const cx = r.left + r.width * 0.5;
+      const cy = r.top + r.height * 0.5;
+      const dx = e.clientX - cx;
+      const dy = e.clientY - cy;
+      const maxR = r.width * 0.34;
+      const dist = Math.hypot(dx, dy) || 1;
+      const cl = Math.min(maxR, dist);
+      knob.style.transform = `translate(${(dx / dist) * cl}px, ${(dy / dist) * cl}px)`;
+
+      let m = 0;
+      const dz = r.width * 0.13;
+      if (dx < -dz) m |= BITS.L;
+      if (dx > dz) m |= BITS.R;
+      if (dy < -dz * 1.15) m |= BITS.U;
+      if (dy > dz * 1.15) m |= BITS.DN;
+      state.stickMask = m;
+      sendMask();
+    }
+
+    base.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      stickPid = e.pointerId;
+      base.setPointerCapture(e.pointerId);
+      updateStick(e);
+    });
+    base.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== stickPid) return;
+      e.preventDefault();
+      updateStick(e);
+    });
+    const endStick = (e) => {
+      if (e.pointerId !== stickPid) return;
+      stickPid = null;
+      knob.style.transform = '';
+      state.stickMask = 0;
+      sendMask(0, true);
+    };
+    base.addEventListener('pointerup', endStick);
+    base.addEventListener('pointercancel', endStick);
+
+    // Botões de ação multi-touch independentes
+    document.querySelectorAll('.abtn[data-bit]').forEach((btn) => {
+      const bit = Number(btn.dataset.bit);
+      const activePids = new Set();
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        activePids.add(e.pointerId);
+        btn.setPointerCapture(e.pointerId);
+        btn.classList.add('on');
+        state.btnMask |= bit;
+        sendMask(0, true);
+        if (navigator.vibrate) navigator.vibrate(14);
+      });
+      const release = (e) => {
+        activePids.delete(e.pointerId);
+        if (activePids.size === 0) {
+          btn.classList.remove('on');
+          state.btnMask &= ~bit;
+          sendMask(0, true);
+        }
+      };
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+    });
+
+    $('btn-pause').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      $('btn-pause').classList.add('on');
+      sendMask(BITS.PAUSE, true);
+      setTimeout(() => { $('btn-pause').classList.remove('on'); sendMask(0, true); }, 120);
+    });
+
+    $('btn-fs').onclick = async () => {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+          if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch {}
+    };
+
+    $('btn-cfg').onclick = () => $('connect-panel').classList.toggle('hidden');
+    $('btn-connect').onclick = connect;
+
+    // Auto-conecta imediatamente quando aberto via QR Code!
+    if (qs.get('room')) {
+      connect();
+    }
+  </script>
+</body>
+</html>

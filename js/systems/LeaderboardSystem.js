@@ -442,7 +442,8 @@ export function drawLeaderboardHolograms() {
           g.fillRect(sx + 3, ry - 1, sw - 6, 10);
         }
         const rankCol = i === 0 ? '#ffe878' : e.player ? '#8affbe' : '#d8fbff';
-        ptx(`${i + 1}.${shortName(e.name, 5)}`, sx + 4, ry, rankCol, 1, 'left');
+        const perfMark = e.noDamage ? '*' : '';
+        ptx(`${i + 1}.${shortName(e.name, e.noDamage ? 4 : 5)}${perfMark}`, sx + 4, ry, rankCol, 1, 'left');
         ptx(`${e.rank} ${e.score}`, sx + sw - 4, ry, getRankColor(e.rank), 1, 'right');
       }
     }

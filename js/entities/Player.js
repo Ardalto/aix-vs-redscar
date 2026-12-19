@@ -4,7 +4,7 @@
 
 import {
   G, MMX, LB_FLOOR, LB_CEILING, LB_LEFT, LB_RIGHT, TUT_CEILING, TUT_WALL_INSET, HALL_FLOOR,
-  BOSS_WALL_INSET, BOSS_CEILING, PLAYER_HALF_W, PLAYER_HEAD_H, triggerHitstop, rr, R,
+  BOSS_WALL_INSET, BOSS_CEILING, PLAYER_HALF_W, getPlayerHeadHeight, triggerHitstop, rr, R,
 } from '../core/GameState.js';
 import { AssetLoader } from '../core/AssetLoader.js';
 import { AU, sfx } from '../core/AudioEngine.js';
@@ -13,6 +13,36 @@ import { rumble } from '../core/InputManager.js';
 import { EventBus, EVENTS } from '../core/EventBus.js';
 import { getPlayerModifiers, getPlayerMaxHp, recordPlayerAction } from '../systems/ProgressionSystem.js';
 import { getLaneZ, LANE_DEFS } from '../core/RushStage3D.js';
+import { sendControllerRumble } from '../net/MultiplayerManager.js';
+
+let _p1ContextBackup = null;
+
+/**
+ * Executa uma rotina do Player (updP, drawX, hurtP, etc.) temporariamente no contexto do Jogador 2 (G.p2),
+ * garantindo física, animações, cachecol e tiros 100% idênticos sem duplicação de código.
+ */
+export function withPlayer2(fn) {
+  if (!G.p2) return;
+  const svP = G.p, svCur = G.CUR, svK = G.K, svPK = G.PK, svSc = G.sc;
+  _p1ContextBackup = svP;
+  G.p = G.p2;
+  G.CUR = G.CUR2 || G.CH.aiz || svCur;
+  G.K = G.K2 || {};
+  G.PK = G.PK2 || {};
+  G.sc = G.sc2 || svSc;
+  try {
+    return fn();
+  } finally {
+    G.p2 = G.p;
+    G.sc2 = G.sc;
+    G.p = svP;
+    G.CUR = svCur;
+    G.K = svK;
+    G.PK = svPK;
+    G.sc = svSc;
+    _p1ContextBackup = null;
+  }
+}
 
 let _onStartDeath = null;
 
@@ -150,7 +180,11 @@ export function hurtP(d, fx, force) {
   v.hc = 0;
   if (p.hp > 0) {
     sfx('hurt');
-    rumble(200, 0.7, 0.4);
+    if (_p1ContextBackup) sendControllerRumble(180, 2);
+    else {
+      rumble(200, 0.7, 0.4);
+      if (G.mp && (G.mp.p1Input === 'phone_qr' || G.mp.phoneP1Connected)) sendControllerRumble(180, 1);
+    }
   }
   p.hurt = 22; p.hm = 22; p.hk = 0; p.inv = mods.invFrames;
   p.dash = 0; p.charge = 0; p.stun = 0;
@@ -168,6 +202,17 @@ export function hurtP(d, fx, force) {
     if (G.lab) {
       const mhp = getPlayerMaxHp();
       p.hp = mhp; p.dh = mhp;
+    } else if (G.mp && G.mp.active && G.p2) {
+      const partner = _p1ContextBackup ? _p1ContextBackup : G.p2;
+      if (partner && !partner.dead && partner.hp > 0) {
+        // Co-op 2P: se o parceiro ainda está vivo, entra em cooldown de reviver (5s) em vez de encerrar a luta!
+        p.hp = 0; p.dh = 0; p.dead = 1; p.reviveTimer = 300;
+        boom(p.x, p.y - 16, _p1ContextBackup ? '#38bdf8' : '#f472b6', 14, p.z);
+        if (_p1ContextBackup) sendControllerRumble(280);
+      } else {
+        p.hp = 0; p.dh = 0;
+        if (_onStartDeath) _onStartDeath('p');
+      }
     } else {
       p.hp = 0; p.dh = 0;
       if (_onStartDeath) _onStartDeath('p');
@@ -435,20 +480,21 @@ export function updP() {
   if (ph == 'hall' && (G.hallEntryWalk || G.hallBossSeq.mode == 'enter')) {
     p.y = HALL_FLOOR; p.vy = 0; p.on = 1;
   }
-  if ((ph == 'hall' || ph == 'lab_room' || ph == 'player_room') && p.y - PLAYER_HEAD_H < LB_CEILING) {
-    p.y = LB_CEILING + PLAYER_HEAD_H;
+  const headH = getPlayerHeadHeight();
+  if ((ph == 'hall' || ph == 'lab_room' || ph == 'player_room') && p.y - headH < LB_CEILING) {
+    p.y = LB_CEILING + headH;
     if (p.vy < 0) p.vy = 0;
   }
-  if (ph == 'tutorial' && p.y - PLAYER_HEAD_H < TUT_CEILING) {
-    p.y = TUT_CEILING + PLAYER_HEAD_H;
+  if (ph == 'tutorial' && p.y - headH < TUT_CEILING) {
+    p.y = TUT_CEILING + headH;
     if (p.vy < 0) p.vy = 0;
   }
-  if ((ph == 'corr' || ph == 'open') && p.y - PLAYER_HEAD_H < LB_CEILING) {
-    p.y = LB_CEILING + PLAYER_HEAD_H;
+  if ((ph == 'corr' || ph == 'open') && p.y - headH < LB_CEILING) {
+    p.y = LB_CEILING + headH;
     if (p.vy < 0) p.vy = 0;
   }
-  if (ph == 'boss' && p.y - PLAYER_HEAD_H < BOSS_CEILING) {
-    p.y = BOSS_CEILING + PLAYER_HEAD_H;
+  if (ph == 'boss' && p.y - headH < BOSS_CEILING) {
+    p.y = BOSS_CEILING + headH;
     if (p.vy < 0) p.vy = 0;
     p.on = 0; p.wl = 0; p.ws = 0;
   }
@@ -571,9 +617,24 @@ export function drawXs() {
     a = p.hp <= 3 ? F.low2[(T >> 3) % ln] : p.hp <= 9 ? F.low1[((T / 10) | 0) % ln] : F.idle[p.ia < 10 ? 0 : 1 + ((((p.ia - 10) / 10) | 0) % (iN - 1))];
   }
 
+  // Sincroniza a altura real da cabeça do frame ativo (ay) com o colisor do jogador (exceto teleporte)
+  if (a && p.tpt >= 152 && a[5] >= 22 && a[5] <= 36) {
+    p.headH = a[5];
+  } else if (p.tpt >= 152) {
+    p.headH = C.id === 'aiz' ? 33 : 32;
+  }
+
   if (p.inv > 0 && !G.win && !p.hurt && ((p.inv >> 2) & 1)) G.g.globalAlpha = 0.3;
   sp(a, x, y, fl);
   G.g.globalAlpha = 1;
+
+  // Etiqueta P1 / P2 discreta acima do personagem quando em modo Multiplayer 2P
+  if (G.mp && G.mp.active && G.p2 && p.tpt >= 152) {
+    const isP2 = !!_p1ContextBackup;
+    const tagCol = isP2 ? '#38bdf8' : '#f472b6';
+    const tagY = y - (p.headH || 32) - 10;
+    ptx(isP2 ? 'P2' : 'P1', x, tagY, tagCol, 1);
+  }
 }
 
 export function drawX() {

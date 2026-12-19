@@ -9,7 +9,7 @@ import { AssetLoader } from '../core/AssetLoader.js';
 import { CFG } from '../core/ConfigManager.js';
 import { readPadDirections, isActionPressed } from '../core/GamepadAdapter.js';
 import { sfx } from '../core/AudioEngine.js';
-import { lpt } from '../core/ViewportManager.js';
+import { canvasPoint } from '../core/ViewportManager.js';
 
 let _hooks = {
   onContinueBoss: () => {},
@@ -132,14 +132,15 @@ export function continueModalPad(gp, B) {
 export function continueModalPointer(e) {
   if (!isContinueModalOpen()) return false;
   if (G.continueModal.timer < 10) return true;
-  const lp = lpt(e);
   const hdW = G.HD_W || 1280;
   const hdH = G.HD_H || 720;
-  const hx = ((lp.x - G.CVR.x) * hdW) / Math.max(1, G.CVR.w);
-  const hy = ((lp.y - G.CVR.y) * hdH) / Math.max(1, G.CVR.h);
+  const pt = canvasPoint(e, hdW, hdH);
+  const hx = pt.x;
+  const hy = pt.y;
+  const pad = 6;
 
   for (const r of _btnRects) {
-    if (hx >= r.x && hx <= r.x + r.w && hy >= r.y && hy <= r.y + r.h) {
+    if (hx >= r.x - pad && hx <= r.x + r.w + pad && hy >= r.y - pad && hy <= r.y + r.h + pad) {
       G.continueModal.choice = r.choice;
       confirmSelection();
       return true;

@@ -122,13 +122,13 @@ export class LogoIntroVFX {
   prepareLogoAssets(img) {
     const natW = img.naturalWidth || img.width || 1024;
     const natH = img.naturalHeight || img.height || 462;
-    const targetW = Math.min(this.viewW * (this.viewW < this.viewH ? 0.82 : 0.46), 540);
+    const targetW = Math.min(this.viewW * (this.viewW < this.viewH ? 0.92 : 0.69), 810);
     const scale = targetW / natW;
 
     this.logoW = Math.max(1, Math.floor(natW * scale));
     this.logoH = Math.max(1, Math.floor(natH * scale));
     this.logoX = Math.floor((this.viewW - this.logoW) * 0.5);
-    this.logoY = Math.floor(this.viewH * 0.37 - this.logoH * 0.5);
+    this.logoY = Math.floor(this.viewH * 0.36 - this.logoH * 0.5);
 
     [this.logoBuffer, this.silhouetteBuffer, this.sheenBuffer].forEach((c) => {
       c.width = this.logoW;

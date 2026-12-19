@@ -10,8 +10,9 @@ import { openCfg, CFG, $$ } from './ConfigManager.js';
 import { EventBus, EVENTS } from './EventBus.js';
 import { PokiAdapter } from '../platform/PokiAdapter.js';
 import { setRushCalibVisible } from './RushStage3D.js';
-import { isContinueModalOpen } from '../ui/ContinueModalUI.js';
-import { isVictoryUIOpen } from '../ui/VictoryResultsUI.js';
+import { isContinueModalOpen, closeContinueModal } from '../ui/ContinueModalUI.js';
+import { isVictoryUIOpen, closeVictoryResults } from '../ui/VictoryResultsUI.js';
+import { resetPauseMenuState } from '../ui/PauseMenuUI.js';
 
 let _hooks = {
   resetGameplay: () => {},
@@ -151,13 +152,18 @@ export function confirmMenuPad(gp, B, dirs) {
 }
 
 export function initConfirmMenuUI() {
+  const blurActive = () => {
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      try { document.activeElement.blur(); } catch {}
+    }
+  };
   const yes = $$('cm-yes');
   const no = $$('cm-no');
   const modal = $$('confirm-menu-modal');
-  if (yes) yes.onclick = () => { sfx('mok'); closeConfirmMenu(false); toMenu(); };
-  if (no) no.onclick = () => { sfx('mnav', 0.85); closeConfirmMenu(true); };
+  if (yes) yes.onclick = () => { blurActive(); sfx('mok'); closeConfirmMenu(false); toMenu(); };
+  if (no) no.onclick = () => { blurActive(); sfx('mnav', 0.85); closeConfirmMenu(true); };
   if (modal) modal.onclick = (e) => {
-    if (e.target === modal) { sfx('mnav', 0.85); closeConfirmMenu(true); }
+    if (e.target === modal) { blurActive(); sfx('mnav', 0.85); closeConfirmMenu(true); }
   };
 }
 
@@ -195,10 +201,15 @@ export function startKey() {
     }
     return;
   }
+  if (document.activeElement && typeof document.activeElement.blur === 'function') {
+    try { document.activeElement.blur(); } catch {}
+  }
   G.paused = !G.paused;
   sfx('pause');
   AU.duck(G.paused);
   if (G.paused) {
+    resetPauseMenuState();
+    for (const k in G.K) G.K[k] = 0;
     PokiAdapter.gameplayStop();
     EventBus.emit(EVENTS.GAME_PAUSED, { scene: G.scene, ph: G.ph });
   } else {
@@ -219,16 +230,38 @@ export function fight() {
 
 export function toMenu() {
   const wasPlaying = G.scene == 'play';
+  if (document.activeElement && typeof document.activeElement.blur === 'function') {
+    try { document.activeElement.blur(); } catch {}
+  }
   closeMobileDrawer();
   closeConfirmMenu(false);
+  closeContinueModal();
+  closeVictoryResults();
+  resetPauseMenuState();
   G.scene = 'title';
   G.paused = false;
   G.shopOpen = false;
+  G.bagOpen = false;
+  G.labModal = null;
+  G.buildMode = false;
+  G.hallDialog = { active: 0, choice: 0 };
+  G.victoryCamera = false;
+  G.over = 0;
   G.lab = 0;
+  for (const k in G.K) G.K[k] = 0;
   if (G.MS) {
     G.MS.scr = 'main';
     G.MS.sel = 0;
     G.MS.cine = null;
+    G.MS.menuPending = false;
+    G.MS.menuDelay = 0;
+    G.MS.menuBlink = 0;
+    G.MS.diffPending = false;
+    G.MS.diffDelay = 0;
+    if (G.MS.orb) {
+      G.MS.orb.visible = true;
+      G.MS.orb.mat = 1;
+    }
   }
   _hooks.orbReset();
   show();

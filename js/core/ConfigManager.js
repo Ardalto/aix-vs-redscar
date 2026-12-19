@@ -36,7 +36,7 @@ export const DEFCFG = () => ({
     D: ['KeyC', 'ShiftLeft'],
     LANE: ['KeyF'],
     P: ['Enter'],
-    O: ['Escape'],
+    O: ['Backspace'],
     T: ['KeyR'],
     M: ['KeyM'],
   },
@@ -56,6 +56,7 @@ export const DEFCFG = () => ({
   tc: { t: 'S', l: 'D', b: 'J', lh: 0, sc: 1, op: 0.9, dz: 0.12, nm: 0 },
   vol: { g: 0.3, e: 0.3, m: 0.4 },
   volV3: true,
+  escFsV1: true,
   lang: 'pt',
   df: 'n',
   ch: 'aix',
@@ -74,6 +75,7 @@ try {
 (function normalizeCFG() {
   const d = DEFCFG();
   const needsVolMigration = CFG.volV3 !== true;
+  const needsEscFsMigration = CFG.escFsV1 !== true;
   for (const k in d) if (CFG[k] == null) CFG[k] = d[k];
   for (const k in d.kb) if (!Array.isArray(CFG.kb[k])) CFG.kb[k] = d.kb[k];
   for (const k in d.gp) if (!Array.isArray(CFG.gp[k])) CFG.gp[k] = d.gp[k];
@@ -81,6 +83,18 @@ try {
   if (needsVolMigration) {
     CFG.vol = { g: 0.3, e: 0.3, m: 0.4 };
     CFG.volV3 = true;
+  }
+  // ESC é reservado exclusivamente para alternar Tela Cheia (nunca volta ao menu);
+  // ENTER garante Start/Pause e Backspace assume Select/Menu.
+  if (needsEscFsMigration) {
+    for (const k in CFG.kb) {
+      if (Array.isArray(CFG.kb[k])) CFG.kb[k] = CFG.kb[k].filter((code) => code !== 'Escape');
+    }
+    if (!CFG.kb.O || !CFG.kb.O.length) CFG.kb.O = ['Backspace'];
+    if (!CFG.kb.P || !CFG.kb.P.includes('Enter')) CFG.kb.P = ['Enter'];
+    CFG.escFsV1 = true;
+  }
+  if (needsVolMigration || needsEscFsMigration) {
     try { localStorage.setItem(CFGKEY, JSON.stringify(CFG)); } catch {}
   }
   for (const k in d.vol) if (CFG.vol[k] == null) CFG.vol[k] = d.vol[k];
@@ -121,7 +135,7 @@ export const I18N = {
     gpUpJump: 'Pular ao empurrar para Cima (Modo Atari / Retrô 1 botão)',
     testT: 'SALA DE TESTE', testD: 'Teste aqui o layout de controles que você configurou.',
     testB: 'Entrar na sala de teste', restore: 'Restaurar padrão',
-    add: '+ adicionar', pressKey: 'pressione uma tecla (Esc cancela)', pressBtn: 'aperte botão / mova stick (Esc cancela)',
+    add: '+ adicionar', pressKey: 'pressione uma tecla (Backspace cancela)', pressBtn: 'aperte botão / mova stick (Backspace cancela)',
     gpYes: 'Controle detectado: ', gpNo: 'Nenhum controle detectado ainda. Conecte o receptor 2.4GHz/USB e aperte QUALQUER botão para acordar o joystick.',
     gdz: 'Zona morta do analógico', vib: 'Testar vibração',
     aL: 'Esquerda', aR: 'Direita', aU: 'Cima (Trocar Rua / Menu)', aDN: 'Baixo (Trocar Rua / Menu)',
@@ -187,6 +201,204 @@ export const captureState = {
 let cfgTab = 'ctl';
 let cfgSub = 'kb';
 let _lastPadCountSig = '';
+let _cfgNavRow = 0;
+let _cfgNavCol = 0;
+const _cfgPadPrev = { u: false, d: false, l: false, r: false, ok: false, bk: false };
+
+function collectCfgRows() {
+  const cfg = $$('cfg');
+  if (!cfg || cfg.style.display !== 'flex') return [];
+  const rows = [];
+  const isVis = (el) => {
+    if (!el || el.disabled) return false;
+    const st = getComputedStyle(el);
+    return st.display !== 'none' && st.visibility !== 'hidden';
+  };
+  const topTabs = Array.from(cfg.querySelectorAll('.cw > .tb button')).filter(isVis);
+  if (topTabs.length) rows.push(topTabs);
+
+  const cb = $$('cb');
+  const root = cb && cb.firstElementChild;
+  if (root) {
+    for (const child of Array.from(root.children)) {
+      if (!isVis(child)) continue;
+      if (child.matches('button, input, select')) {
+        rows.push([child]);
+      } else {
+        const items = Array.from(child.querySelectorAll('button, input, select')).filter(isVis);
+        if (items.length) rows.push(items);
+      }
+    }
+  }
+
+  const footBtns = Array.from(cfg.querySelectorAll('.ob button')).filter(isVis);
+  if (footBtns.length) rows.push(footBtns);
+  return rows;
+}
+
+function clearCfgFocusClasses() {
+  const cfg = $$('cfg');
+  if (!cfg) return;
+  cfg.querySelectorAll('.cfg-focus').forEach((n) => n.classList.remove('cfg-focus'));
+}
+
+function syncCfgFocus(scroll = true) {
+  const rows = collectCfgRows();
+  clearCfgFocusClasses();
+  if (!rows.length) return null;
+  _cfgNavRow = Math.max(0, Math.min(rows.length - 1, _cfgNavRow));
+  const row = rows[_cfgNavRow];
+  _cfgNavCol = Math.max(0, Math.min(row.length - 1, _cfgNavCol));
+  const el = row[_cfgNavCol];
+  if (el) {
+    el.classList.add('cfg-focus');
+    if (scroll && typeof el.scrollIntoView === 'function') {
+      try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch {}
+    }
+  }
+  return { rows, row, el };
+}
+
+function activateCfgElement(el) {
+  if (!el) return;
+  if (el.tagName === 'SELECT') {
+    if (el.options.length > 0) {
+      el.selectedIndex = (el.selectedIndex + 1) % el.options.length;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      sfx('mnav');
+    }
+    return;
+  }
+  if (el.tagName === 'INPUT' && el.type === 'range') {
+    const step = Number(el.step) || 0.05;
+    const mn = Number(el.min) || 0;
+    const mx = Number(el.max) || 1;
+    let nv = Number(el.value) + step;
+    if (nv > mx + 1e-6) nv = mn;
+    el.value = String(Math.round(nv * 1000) / 1000);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    sfx('mnav', 1.05);
+    return;
+  }
+  el.click();
+}
+
+function stepCfgHorizontal(dir) {
+  const cur = syncCfgFocus(false);
+  if (!cur || !cur.el) return;
+  const { row, el } = cur;
+  if (el.tagName === 'INPUT' && el.type === 'range') {
+    const step = Number(el.step) || 0.05;
+    const mn = Number(el.min) || 0;
+    const mx = Number(el.max) || 1;
+    const nv = Math.max(mn, Math.min(mx, Number(el.value) + dir * step));
+    el.value = String(Math.round(nv * 1000) / 1000);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    sfx('mnav', dir > 0 ? 1.08 : 0.92);
+    return;
+  }
+  if (el.tagName === 'SELECT' && row.length === 1) {
+    if (el.options.length > 0) {
+      el.selectedIndex = (el.selectedIndex + dir + el.options.length) % el.options.length;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      sfx('mnav');
+    }
+    return;
+  }
+  if (row.length > 1) {
+    _cfgNavCol = (_cfgNavCol + dir + row.length) % row.length;
+    syncCfgFocus(true);
+    sfx('mnav');
+  }
+}
+
+export function cfgKey(e) {
+  if (!cfgOpen()) return false;
+  const c = e.code;
+  if (c === 'Backspace') {
+    e.preventDefault();
+    if (captureState.capG) {
+      captureState.capG = null;
+      renderCfg('ctl', false);
+    } else {
+      optConfirm();
+    }
+    return true;
+  }
+  if (captureState.capK || captureState.capG) return true;
+
+  if (c === 'ArrowUp' || c === 'KeyW') {
+    e.preventDefault();
+    const rows = collectCfgRows();
+    if (rows.length) {
+      _cfgNavRow = (_cfgNavRow - 1 + rows.length) % rows.length;
+      syncCfgFocus(true);
+      sfx('mnav');
+    }
+    return true;
+  }
+  if (c === 'ArrowDown' || c === 'KeyS') {
+    e.preventDefault();
+    const rows = collectCfgRows();
+    if (rows.length) {
+      _cfgNavRow = (_cfgNavRow + 1) % rows.length;
+      syncCfgFocus(true);
+      sfx('mnav');
+    }
+    return true;
+  }
+  if (c === 'ArrowLeft' || c === 'KeyA') {
+    e.preventDefault();
+    stepCfgHorizontal(-1);
+    return true;
+  }
+  if (c === 'ArrowRight' || c === 'KeyD') {
+    e.preventDefault();
+    stepCfgHorizontal(1);
+    return true;
+  }
+  if ((c === 'Enter' || c === 'NumpadEnter' || c === 'Space' || c === 'KeyZ') && !e.repeat) {
+    e.preventDefault();
+    const cur = syncCfgFocus(false);
+    if (cur && cur.el) activateCfgElement(cur.el);
+    return true;
+  }
+  return true;
+}
+
+export function cfgPad(gp, B, dirs) {
+  if (!cfgOpen() || !gp) return false;
+  if (captureState.capG) return true;
+  const u = !!(dirs && dirs.U);
+  const d = !!(dirs && dirs.DN);
+  const l = !!(dirs && dirs.L);
+  const r = !!(dirs && dirs.R);
+  const ok = !!(B(0) || B(9));
+  const bk = !!(B(1) || B(8));
+
+  if (u && !_cfgPadPrev.u) {
+    const rows = collectCfgRows();
+    if (rows.length) { _cfgNavRow = (_cfgNavRow - 1 + rows.length) % rows.length; syncCfgFocus(true); sfx('mnav'); }
+  } else if (d && !_cfgPadPrev.d) {
+    const rows = collectCfgRows();
+    if (rows.length) { _cfgNavRow = (_cfgNavRow + 1) % rows.length; syncCfgFocus(true); sfx('mnav'); }
+  } else if (l && !_cfgPadPrev.l) {
+    stepCfgHorizontal(-1);
+  } else if (r && !_cfgPadPrev.r) {
+    stepCfgHorizontal(1);
+  } else if (ok && !_cfgPadPrev.ok) {
+    const cur = syncCfgFocus(false);
+    if (cur && cur.el) activateCfgElement(cur.el);
+  } else if (bk && !_cfgPadPrev.bk) {
+    optConfirm();
+  }
+
+  _cfgPadPrev.u = u; _cfgPadPrev.d = d; _cfgPadPrev.l = l; _cfgPadPrev.r = r;
+  _cfgPadPrev.ok = ok; _cfgPadPrev.bk = bk;
+  return true;
+}
 
 let _hooks = {
   onEnterTest: null,
@@ -413,6 +625,7 @@ export function renderCfg(tab, anim) {
     e.onchange = () => sfx('mok');
     rng(tr('vm'), () => CFG.vol.m, (v) => { CFG.vol.m = v; applyVol(); }, 0, 1, 0.05);
     restore((d) => { CFG.vol = d.vol; });
+    syncCfgFocus(false);
     return;
   }
 
@@ -425,6 +638,7 @@ export function renderCfg(tab, anim) {
       r.appendChild(x);
     }
     root.appendChild(r);
+    syncCfgFocus(false);
     return;
   }
 
@@ -511,6 +725,7 @@ export function renderCfg(tab, anim) {
     rng(tr('op'), () => CFG.tc.op, (v) => { CFG.tc.op = v; applyTouch(); }, 0.3, 1, 0.05);
     rng(tr('dz'), () => CFG.tc.dz, (v) => { CFG.tc.dz = v; }, 0.05, 0.4, 0.01);
     restore((d) => { CFG.tc = d.tc; });
+    syncCfgFocus(false);
     return;
   }
 
@@ -667,12 +882,17 @@ export function renderCfg(tab, anim) {
       CFG.gpUpJump = false;
     }
   });
+  syncCfgFocus(false);
 }
 
 export function closeCfg() {
   captureState.capK = null;
   captureState.capG = null;
+  clearCfgFocusClasses();
   $$('cfg').style.display = 'none';
+  if (document.activeElement && typeof document.activeElement.blur === 'function') {
+    try { document.activeElement.blur(); } catch {}
+  }
 }
 
 export function optConfirm() {
@@ -702,10 +922,30 @@ export function openCfg(tab, keep) {
   else if (CFG.inputDevice === 'touch') cfgSub = 'tc';
   else if (CFG.inputDevice === 'kb') cfgSub = 'kb';
   $$('cfg').style.display = 'flex';
+  _cfgNavRow = 0;
+  _cfgNavCol = 0;
   renderCfg(tab || 'ctl', true);
+  syncCfgFocus(false);
 }
 
 export function initConfigUI() {
+  const cfg = $$('cfg');
+  if (cfg) {
+    cfg.addEventListener('pointerover', (e) => {
+      const target = e.target && e.target.closest ? e.target.closest('button, input, select') : null;
+      if (!target) return;
+      const rows = collectCfgRows();
+      for (let r = 0; r < rows.length; r++) {
+        const c = rows[r].indexOf(target);
+        if (c >= 0) {
+          _cfgNavRow = r;
+          _cfgNavCol = c;
+          syncCfgFocus(false);
+          break;
+        }
+      }
+    });
+  }
   document.querySelectorAll('#cfg .tb button').forEach((b) => {
     b.onclick = () => {
       captureState.capK = null;

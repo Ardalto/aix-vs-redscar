@@ -13,7 +13,7 @@ import { ptx } from '../core/PixelFont.js';
 import { rumble } from '../core/InputManager.js';
 import { EventBus, EVENTS } from '../core/EventBus.js';
 import { PokiAdapter } from '../platform/PokiAdapter.js';
-import { spr, P, boom, hurtP, xDie, updP, drawX, isPerfectChargeWindow } from '../entities/Player.js';
+import { spr, P, boom, hurtP, xDie, updP, drawX, isPerfectChargeWindow, withPlayer2 } from '../entities/Player.js';
 import { doorStart, updateLBDoors, cutStep } from '../entities/Orbby.js';
 import { updV, drawV, bigBoomV, raiseShield, vDie, setRedScarDefeatedAnim, stepRedScarDefeatedAnim, REDSCAR_META } from '../bosses/RedScar.js';
 import { bg, drawLights, drawLBDoorAt, drawCorr, drawHall, shadow } from './ScenesRenderer.js';
@@ -28,9 +28,10 @@ import {
 import {
   openVictoryResults, closeVictoryResults, isVictoryUIOpen, stepVictoryResults, drawVictoryResultsHD,
 } from '../ui/VictoryResultsUI.js';
+import { drawPauseMenuHD } from '../ui/PauseMenuUI.js';
 import { tickBossFightTimer, runStats, formatTime, getPlayerProfile, getPlayerWorldRankInfo } from '../systems/LeaderboardSystem.js';
 import {
-  recordBossDamage, getPlayerModifiers, getPlayerMaxHp, syncActiveCharProg, runRewards, getRankColor, ELEMENTS, MAX_PART_LEVEL, markBossEncountered,
+  recordBossDamage, getPlayerModifiers, getPlayerMaxHp, syncActiveCharProg, runRewards, getRankColor, ELEMENTS, MAX_PART_LEVEL, markBossEncountered, prepareCurrentEncounter,
 } from '../systems/ProgressionSystem.js';
 import {
   resetComboState, registerComboHit, stepComboSystem, drawComboHUD_HD,
@@ -43,9 +44,49 @@ import {
   RushStage, updateRushStage3D, drawRushBoxBase, drawRushPlatformsForLane,
   drawRushContactShadow, drawRushBoxOverlay, drawDoorIn3D, withLogicalPlaneIn3D,
   withLogicalArenaPlaneIn3D, withLogicalOverlay, drawColliderBoxIn3D,
-  drawIndividualShotsIn3D, drawIndividualFxAndPartsIn3D,
+  drawIndividualShotsIn3D, drawIndividualFxAndPartsIn3D, withCamera2,
   getLaneZ, LANE_DEFS, MID_LANE_Z,
 } from '../core/RushStage3D.js';
+import {
+  isMultiplayerActive, isSplitScreenActive, applyGuestSnapshotIfAvailable,
+} from '../net/MultiplayerManager.js';
+
+let _splitOffscreen = null;
+let _splitOffCtx = null;
+
+function ensureSplitBuffer(w, h) {
+  if (!_splitOffscreen) {
+    _splitOffscreen = document.createElement('canvas');
+    _splitOffCtx = _splitOffscreen.getContext('2d');
+  }
+  if (_splitOffscreen.width !== w || _splitOffscreen.height !== h) {
+    _splitOffscreen.width = w;
+    _splitOffscreen.height = h;
+  }
+  return { cv: _splitOffscreen, ctx: _splitOffCtx };
+}
+
+function spawnPlayer2At(px, py, maxHp, tpt = 152) {
+  if (!isMultiplayerActive()) {
+    G.p2 = null;
+    G.sc2 = null;
+    G.CUR2 = null;
+    return;
+  }
+  const p1Id = G.CUR ? G.CUR.id : 'aix';
+  const p2Id = (G.mp && G.mp.p2Char && G.CH[G.mp.p2Char]) ? G.mp.p2Char : (p1Id === 'aix' ? 'aiz' : 'aix');
+  G.CUR2 = G.CH[p2Id] || G.CH.aiz || G.CUR;
+  G.p2 = {
+    x: px, y: py, vx: 0, vy: 0, f: 1, hp: maxHp, dh: maxHp, maxHp, on: 1,
+    lane: 0, targetLane: 0, z: getLaneZ(0), laneTimer: 0, laneDur: 14, laneCD: 0, laneStartZ: getLaneZ(0), laneEndZ: getLaneZ(0),
+    dash: 0, dd: 1, charge: 0, inv: 24, hurt: 0, stun: 0, sh: 0, dead: 0, reviveTimer: 0,
+    wt: 0, wl: 0, ws: 0, wk: 0, kd: 1, ra: 0, tpt, hm: 22, dj: 1,
+    coy: 6, jbuf: 0, wcoy: 0, wcd: 0,
+    vis: 1, dying: 0, ia: 0, hk: 0,
+  };
+  G.sc2 = [];
+  for (let i = 0; i < 7; i++) G.sc2.push({ x: px, y: py - 20, px, py: py - 20 });
+}
 
 function compactInPlace(arr, keepFn) {
   let w = 0;
@@ -106,8 +147,9 @@ export function reset() {
     coy: 6, jbuf: 0, wcoy: 0, wcd: 0,
     vis: 1, dying: 0, ia: 0, hk: 0,
   };
+  const encReset = prepareCurrentEncounter({ is2P: isMultiplayerActive() });
   G.v = {
-    x: G.W - BOSS_WALL_INSET - BOSS_HALF_W, y: G.FY, vx: 0, vy: 0, f: -1, hp: 40, dh: 0, s: 'intro', t: 0,
+    x: G.W - BOSS_WALL_INSET - BOSS_HALF_W, y: G.FY, vx: 0, vy: 0, f: -1, hp: encReset.maxHp, maxHp: encReset.maxHp, scale: encReset.sizeScale, dh: 0, s: 'intro', t: 0,
     lane: 0, targetLane: 0, z: getLaneZ(0), laneTimer: 0, laneWait: 0, laneStartZ: getLaneZ(0), laneEndZ: getLaneZ(0),
     fl: 0, inv: 0, last: -1, dead: 0, att: 0, tl: 0, hc: 0, hct: 0, pend: 0,
     bar: 0, bf: 0, at: 0, bcd: 0, rfc: 0, ax: 0, cp: 0, pn: 0, rage: 0,
@@ -115,6 +157,7 @@ export function reset() {
   };
   G.sc = [];
   for (let i = 0; i < 7; i++) G.sc.push({ x: G.p.x, y: G.p.y - 20, px: G.p.x, py: G.p.y - 20 });
+  spawnPlayer2At(G.p.x + 28, G.FY, maxHp, 152);
 }
 
 export function restartBossRoomDirect({ resetLives = false } = {}) {
@@ -162,8 +205,9 @@ export function restartBossRoomDirect({ resetLives = false } = {}) {
     vis: 1, dying: 0, ia: 0, hk: 0,
   };
   const vx = Math.max(BOSS_WALL_INSET + BOSS_HALF_W, Math.min(W - BOSS_WALL_INSET - BOSS_HALF_W, W - 150));
+  const encDirect = prepareCurrentEncounter({ is2P: isMultiplayerActive() });
   G.v = {
-    x: vx, y: -80, vx: 0, vy: 0, f: -1, hp: 40, dh: 0, s: 'drop', t: 0,
+    x: vx, y: -80, vx: 0, vy: 0, f: -1, hp: encDirect.maxHp, maxHp: encDirect.maxHp, scale: encDirect.sizeScale, dh: 0, s: 'drop', t: 0,
     lane: 0, targetLane: 0, z: getLaneZ(0), laneTimer: 0, laneWait: 0, laneStartZ: getLaneZ(0), laneEndZ: getLaneZ(0),
     fl: 0, inv: 0, last: -1, dead: 0, vis: 1, att: 0, tl: 0, hc: 0, hct: 0, pend: 0,
     bar: 0, bf: 0, at: 0, bcd: 0, rfc: 0, ax: px, cp: 0, pn: 0, rage: 0,
@@ -171,6 +215,7 @@ export function restartBossRoomDirect({ resetLives = false } = {}) {
   };
   G.sc = [];
   for (let i = 0; i < 7; i++) G.sc.push({ x: G.p.x, y: G.p.y - 20, px: G.p.x, py: G.p.y - 20 });
+  spawnPlayer2At(Math.min(W - BOSS_WALL_INSET - PLAYER_HALF_W - 20, px + 34), FY, maxHp, 152);
 
   AU.init();
   AU.music(1);
@@ -385,8 +430,45 @@ export function step() {
     G.victoryCamera = true;
     G.p.vx = 0; G.p.vy = 0; G.p.ra = 0; G.p.f = 1; G.p.on = 1; G.p.y = G.FY; G.p.vis = 1;
     G.p.charge = 0; G.p.dash = 0; G.p.hurt = 0;
+    if (G.p2) {
+      G.p2.vx = 0; G.p2.vy = 0; G.p2.ra = 0; G.p2.f = 1; G.p2.on = 1; G.p2.y = G.FY; G.p2.vis = 1;
+      G.p2.charge = 0; G.p2.dash = 0; G.p2.hurt = 0;
+    }
+  } else if (isMultiplayerActive() && G.mp.role === 'guest' && applyGuestSnapshotIfAvailable()) {
+    // Guest em rede recebe posições sincronizadas do Host
   } else {
     updP();
+    if (isMultiplayerActive() && G.p2) {
+      const mhp = getPlayerMaxHp();
+      if (G.p.dead && G.p.reviveTimer > 0 && !G.p2.dead) {
+        G.p.reviveTimer--;
+        if (G.p.reviveTimer <= 0) {
+          G.p.dead = 0; G.p.hp = Math.max(8, Math.round(mhp * 0.5)); G.p.dh = G.p.hp;
+          G.p.inv = 90; G.p.x = G.p2.x; G.p.y = G.FY; G.p.vis = 1;
+          boom(G.p.x, G.p.y - 18, '#f472b6', 12, G.p.z);
+        }
+      }
+      if (G.p2.dead && G.p2.reviveTimer > 0 && !G.p.dead) {
+        G.p2.reviveTimer--;
+        if (G.p2.reviveTimer <= 0) {
+          G.p2.dead = 0; G.p2.hp = Math.max(8, Math.round(mhp * 0.5)); G.p2.dh = G.p2.hp;
+          G.p2.inv = 90; G.p2.x = G.p.x; G.p2.y = G.FY; G.p2.vis = 1;
+          boom(G.p2.x, G.p2.y - 18, '#38bdf8', 12, G.p2.z);
+        }
+      }
+      if (G.rin || G.ph === 'open' || G.hallEntryWalk) {
+        G.p2.x = Math.max(8, G.p.x - 24);
+        G.p2.y = G.p.y;
+        G.p2.f = G.p.f;
+        G.p2.lane = G.p.lane;
+        G.p2.targetLane = G.p.targetLane;
+        G.p2.z = G.p.z;
+      } else {
+        withPlayer2(() => updP());
+      }
+      if (G.p2.dh > G.p2.hp) G.p2.dh = Math.max(G.p2.hp, G.p2.dh - 0.35);
+      else G.p2.dh = G.p2.hp;
+    }
   }
   if (G.ph == 'tutorial') updateTutorial();
   if (G.ph == 'lab_room') updateLabRoom();
@@ -537,14 +619,25 @@ export function step() {
     }
     const sameBulletLane = e.lane === pLane && !(p.laneTimer > 0);
     const hb = sameBulletLane && hit({ x: e.x - 3, y: e.y - 3, w: 6, h: 6 }, pb()) && !p.dead && !G.win;
-    if (e.k == 'bomb' && (e.y >= FY || hb)) {
+    let hb2 = false;
+    if (!hb && isMultiplayerActive() && G.p2 && !G.p2.dead && !G.win) {
+      const p2Lane = G.p2.targetLane != null ? G.p2.targetLane : 0;
+      if (e.lane === p2Lane && !(G.p2.laneTimer > 0)) {
+        withPlayer2(() => {
+          if (hit({ x: e.x - 3, y: e.y - 3, w: 6, h: 6 }, pb())) hb2 = true;
+        });
+      }
+    }
+    if (e.k == 'bomb' && (e.y >= FY || hb || hb2)) {
       e.dead = 1;
       const fx = G.ph == 'boss' ? Math.max(BOSS_WALL_INSET + 5, Math.min(W - BOSS_WALL_INSET - 5, e.x)) : e.x;
       onBossProjectileImpact(e, fx, Math.min(FY, e.y), Math.PI * 0.5);
       G.fires.push({ x: fx, d: 1, t: 0, lane: e.lane }, { x: fx, d: -1, t: 0, lane: e.lane });
       onFlameTowerTwinSpawn(fx);
       sfx('fire'); boom(fx, FY - 4, '#ff8020', 12);
-      if (hb) hurtP(4, e.x);
+      const encDmg = (G.encounter && G.encounter.dmgMult) || 1;
+      if (hb) hurtP(Math.round(4 * encDmg), e.x);
+      if (hb2) withPlayer2(() => hurtP(Math.round(4 * encDmg), e.x));
     } else if (hb) {
       e.dead = 1;
       onBossProjectileImpact(e, e.x, e.y, Math.atan2(e.vy, e.vx));
@@ -555,7 +648,11 @@ export function step() {
           p.vy = -3; p.on = 0; p.stun = 80; p.charge = 0; p.dash = 0;
           boom(p.x, p.y - 15, '#ffe040', 8);
         }
-      } else hurtP(e.dmg || 2, e.x);
+      } else hurtP(Math.round((e.dmg || 2) * ((G.encounter && G.encounter.dmgMult) || 1)), e.x);
+    } else if (hb2) {
+      e.dead = 1;
+      onBossProjectileImpact(e, e.x, e.y, Math.atan2(e.vy, e.vx));
+      withPlayer2(() => hurtP(Math.round((e.dmg || 2) * ((G.encounter && G.encounter.dmgMult) || 1)), e.x));
     }
     if (!e.dead && (e.x < ebMinX || e.x > ebMaxX || e.y < ebMinY || e.y > FY + 4)) {
       if (G.ph == 'boss') {
@@ -590,6 +687,17 @@ export function step() {
       onFlameTowerCollision(f.x, FY, -f.d, true);
       f.dead = 1;
       hurtP(4, f.x);
+    } else if (!f.dead && isMultiplayerActive() && G.p2 && !G.p2.dead && !G.win) {
+      const p2Lane = G.p2.targetLane != null ? G.p2.targetLane : 0;
+      if (f.lane === p2Lane && !(G.p2.laneTimer > 0)) {
+        withPlayer2(() => {
+          if (hit({ x: f.x - 5, y: FY - hitH, w: 10, h: hitH }, pb())) {
+            onFlameTowerCollision(f.x, FY, -f.d, true);
+            f.dead = 1;
+            hurtP(4, f.x);
+          }
+        });
+      }
     }
   }
   compactInPlace(G.fires, (f) => !f.dead);
@@ -610,7 +718,8 @@ export function step() {
 
   if (v.dh > v.hp && v.s != 'intro') v.dh = Math.max(v.hp, v.dh - 0.4);
   if (G.shake > 0) G.shake--;
-  if (p.dead || (G.win && G.wend)) {
+  const bothDown = isMultiplayerActive() && G.p2 ? (p.dead && G.p2.dead) : p.dead;
+  if (bothDown || (G.win && G.wend)) {
     G.over++;
     const triggerTick = p.dead ? 52 : (G.lab ? 61 : 22);
     if (G.over == triggerTick) {
@@ -637,6 +746,7 @@ export function step() {
   stepVictoryResults();
   updateRushStage3D(1 / 60);
   G.PK = { ...G.K };
+  if (G.K2) G.PK2 = { ...G.K2 };
 }
 
 export function draw() {
@@ -648,21 +758,17 @@ export function draw() {
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
 
-  if (ph == 'tutorial') {
-    drawTutorial();
-  } else if (ph == 'lab_room') {
-    drawLabRoom();
-  } else if (ph == 'player_room') {
-    drawPlayerRoom();
-  } else if (ph == 'hall') {
-    drawHall();
-  } else if (ph != 'boss') {
-    drawCorr();
-  } else {
+  const drawBossWorld3D = (ctxTarget) => {
+    const prevG = G.g;
+    G.g = ctxTarget;
     const activeLane = p.targetLane != null ? p.targetLane : 0;
     const pz = p.z != null ? p.z : getLaneZ(activeLane);
+    const p2 = isMultiplayerActive() ? G.p2 : null;
+    const p2Lane = p2 && p2.targetLane != null ? p2.targetLane : 0;
+    const p2z = p2 && p2.z != null ? p2.z : getLaneZ(p2Lane);
     const vz = v.z != null ? v.z : getLaneZ(v.targetLane != null ? v.targetLane : 0);
     const pInBack = pz > MID_LANE_Z;
+    const p2InBack = p2z > MID_LANE_Z;
     const vInBack = vz > MID_LANE_Z;
     const mods = getPlayerModifiers();
 
@@ -671,84 +777,175 @@ export function draw() {
       if (p.charge >= mods.charge1 && !p.dead) {
         const perf = isPerfectChargeWindow(p.charge, mods.charge2);
         if (perf) {
-          g.fillStyle = T % 4 < 2 ? '#ffffff' : '#ff2a2a';
+          ctxTarget.fillStyle = T % 4 < 2 ? '#ffffff' : '#ff2a2a';
           dot(p.x + p.f * 9, p.y - 18, 5 + (T % 3));
-          g.fillStyle = '#ffe066';
+          ctxTarget.fillStyle = '#ffe066';
           dot(p.x + p.f * 9, p.y - 18, 2);
         } else {
-          g.fillStyle = p.charge >= mods.charge2 ? '#ff2a2a' : '#8fe0ff';
+          ctxTarget.fillStyle = p.charge >= mods.charge2 ? '#ff2a2a' : '#8fe0ff';
           dot(p.x + p.f * 9, p.y - 18, 3 + (T % 3));
         }
       }
     };
 
-    const drawBossLayer = (laneId) => {
-      if (wh < 0.3 && v.vis !== 0 && !v.dead) drawRushContactShadow(g, v.x, v.y, vz, laneId, 34);
-      withLogicalArenaPlaneIn3D(g, vz, () => drawBossVFXBehind(g));
-      withLogicalPlaneIn3D(g, v.x, v.y, vz, () => drawV());
-      withLogicalArenaPlaneIn3D(g, vz, () => drawBossVFXFront(g));
+    const drawPlayer2Entities = () => {
+      if (!p2 || p2.dead || !p2.vis) return;
+      withPlayer2(() => drawX());
+      if (p2.charge >= mods.charge1 && !p2.dead) {
+        ctxTarget.fillStyle = p2.charge >= mods.charge2 ? '#ff2a2a' : '#38bdf8';
+        dot(p2.x + p2.f * 9, p2.y - 18, 3 + (T % 3));
+      }
     };
 
-    g.save();
-    g.setTransform(1, 0, 0, 1, 0, 0);
+    const drawBossLayer = (laneId) => {
+      if (wh < 0.3 && v.vis !== 0 && !v.dead) drawRushContactShadow(ctxTarget, v.x, v.y, vz, laneId, 34);
+      withLogicalArenaPlaneIn3D(ctxTarget, vz, () => drawBossVFXBehind(ctxTarget));
+      withLogicalPlaneIn3D(ctxTarget, v.x, v.y, vz, () => drawV());
+      withLogicalArenaPlaneIn3D(ctxTarget, vz, () => drawBossVFXFront(ctxTarget));
+    };
 
-    // 1. Caixa 3D + 2 Ruas com o cenário oficial da Arena do RedScar (ou Parallax Lua)
+    ctxTarget.save();
+    ctxTarget.setTransform(1, 0, 0, 1, 0, 0);
+
     const arenaImg = AssetLoader.getImage(G.bossBgIndex ? 'bossArenaB' : 'bossArenaA');
-    drawRushBoxBase(g, { theme: 'boss', bgImage: arenaImg, activeLane, showLanes: true });
+    drawRushBoxBase(ctxTarget, { theme: 'boss', bgImage: arenaImg, activeLane, showLanes: true });
 
-    // Portas Boss Roxas nas paredes laterais 3D
-    drawDoorIn3D(g, LB_DOOR_BOSS, Math.max(0, Math.min(16, G.bossDoorFrame | 0)), 'left', LANE_DEFS[0].z, bossDoorFloorY());
-    drawDoorIn3D(g, LB_DOOR_BOSS, 0, 'right', LANE_DEFS[0].z, bossDoorFloorY());
+    drawDoorIn3D(ctxTarget, LB_DOOR_BOSS, Math.max(0, Math.min(16, G.bossDoorFrame | 0)), 'left', LANE_DEFS[0].z, bossDoorFloorY());
+    drawDoorIn3D(ctxTarget, LB_DOOR_BOSS, 0, 'right', LANE_DEFS[0].z, bossDoorFloorY());
 
-    // 2. RUA 2 (Fundo)
-    drawRushPlatformsForLane(g, G.plats, 1, activeLane);
+    // RUA 2 (Fundo)
+    drawRushPlatformsForLane(ctxTarget, G.plats, 1, activeLane);
     if (vInBack) drawBossLayer(1);
     if (pInBack) {
-      if (wh < 0.3 && p.vis && !p.dead) drawRushContactShadow(g, p.x, p.y, pz, 1, 22);
-      withLogicalPlaneIn3D(g, p.x, p.y, pz, drawPlayerEntities);
+      if (wh < 0.3 && p.vis && !p.dead) drawRushContactShadow(ctxTarget, p.x, p.y, pz, 1, 22);
+      withLogicalPlaneIn3D(ctxTarget, p.x, p.y, pz, drawPlayerEntities);
     }
-    drawIndividualShotsIn3D(g, spr, dot, 1, 0);
+    if (p2 && p2InBack && !p2.dead && p2.vis) {
+      if (wh < 0.3) drawRushContactShadow(ctxTarget, p2.x, p2.y, p2z, 1, 22);
+      withLogicalPlaneIn3D(ctxTarget, p2.x, p2.y, p2z, drawPlayer2Entities);
+    }
+    drawIndividualShotsIn3D(ctxTarget, spr, dot, 1, 0);
 
-    // 3. RUA 1 (Frente)
-    drawRushPlatformsForLane(g, G.plats, 0, activeLane);
+    // RUA 1 (Frente)
+    drawRushPlatformsForLane(ctxTarget, G.plats, 0, activeLane);
     if (!vInBack) drawBossLayer(0);
     if (!pInBack) {
-      if (wh < 0.3 && p.vis && !p.dead) drawRushContactShadow(g, p.x, p.y, pz, 0, 22);
-      withLogicalPlaneIn3D(g, p.x, p.y, pz, drawPlayerEntities);
+      if (wh < 0.3 && p.vis && !p.dead) drawRushContactShadow(ctxTarget, p.x, p.y, pz, 0, 22);
+      withLogicalPlaneIn3D(ctxTarget, p.x, p.y, pz, drawPlayerEntities);
     }
-    drawIndividualShotsIn3D(g, spr, dot, 0, 0);
-    drawIndividualFxAndPartsIn3D(g, spr, dot, pz, 0);
+    if (p2 && !p2InBack && !p2.dead && p2.vis) {
+      if (wh < 0.3) drawRushContactShadow(ctxTarget, p2.x, p2.y, p2z, 0, 22);
+      withLogicalPlaneIn3D(ctxTarget, p2.x, p2.y, p2z, drawPlayer2Entities);
+    }
+    drawIndividualShotsIn3D(ctxTarget, spr, dot, 0, 0);
+    drawIndividualFxAndPartsIn3D(ctxTarget, spr, dot, pz, 0);
 
     if (RushStage.showGuides) {
-      if (!p.dead) drawColliderBoxIn3D(g, pb(), pz, '#58f09c', 'PLAYER');
-      if (!v.dead) drawColliderBoxIn3D(g, vb(), vz, '#ff4d6d', 'REDSCAR');
-      if (v.bar) drawColliderBoxIn3D(g, bossShieldBox(), vz, '#38bdf8', 'SHIELD');
+      if (!p.dead) drawColliderBoxIn3D(ctxTarget, pb(), pz, '#58f09c', 'PLAYER');
+      if (!v.dead) drawColliderBoxIn3D(ctxTarget, vb(), vz, '#ff4d6d', 'REDSCAR');
+      if (v.bar) drawColliderBoxIn3D(ctxTarget, bossShieldBox(), vz, '#38bdf8', 'SHIELD');
       for (const q of G.plats) {
         const ql = q.lane != null ? q.lane : 0;
-        drawColliderBoxIn3D(g, { x: q.x, y: q.y, w: q.w, h: 8 }, getLaneZ(ql), ql === 1 ? '#e879f9' : '#22d3ee', `PLAT R${ql + 1}`);
+        drawColliderBoxIn3D(ctxTarget, { x: q.x, y: q.y, w: q.w, h: 8 }, getLaneZ(ql), ql === 1 ? '#e879f9' : '#22d3ee', `PLAT R${ql + 1}`);
       }
       for (const s of G.S) {
-        drawColliderBoxIn3D(g, { x: s.x - 4, y: s.y - 4, w: 8, h: 8 }, s.z != null ? s.z : getLaneZ(s.lane || 0), '#fde047');
+        drawColliderBoxIn3D(ctxTarget, { x: s.x - 4, y: s.y - 4, w: 8, h: 8 }, s.z != null ? s.z : getLaneZ(s.lane || 0), '#fde047');
       }
       for (const e of G.eb) {
-        drawColliderBoxIn3D(g, { x: e.x - 3, y: e.y - 3, w: 6, h: 6 }, getLaneZ(e.lane != null ? e.lane : 0), '#fb923c');
+        drawColliderBoxIn3D(ctxTarget, { x: e.x - 3, y: e.y - 3, w: 6, h: 6 }, getLaneZ(e.lane != null ? e.lane : 0), '#fb923c');
       }
       for (const f of G.fires) {
         const rise = Math.min(1, f.t / 9);
         const hitH = Math.round(14 + rise * 20);
-        drawColliderBoxIn3D(g, { x: f.x - 5, y: FY - hitH, w: 10, h: hitH }, getLaneZ(f.lane != null ? f.lane : 0), '#ff5522');
+        drawColliderBoxIn3D(ctxTarget, { x: f.x - 5, y: FY - hitH, w: 10, h: hitH }, getLaneZ(f.lane != null ? f.lane : 0), '#ff5522');
       }
     }
 
-    // Vinheta escura sutil durante a dissolução de morte (em vez de flash branco)
     if (G.dth && G.dth.w === 'p') {
       const dim = Math.min(0.42, (G.dth.t / 140) * 0.42);
-      g.fillStyle = `rgba(6, 2, 12, ${dim.toFixed(3)})`;
-      g.fillRect(0, 0, G.HD_W || 1280, G.HD_H || 720);
+      ctxTarget.fillStyle = `rgba(6, 2, 12, ${dim.toFixed(3)})`;
+      ctxTarget.fillRect(0, 0, G.HD_W || 1280, G.HD_H || 720);
     }
 
-    drawRushBoxOverlay(g, activeLane);
+    drawRushBoxOverlay(ctxTarget, activeLane);
+    ctxTarget.restore();
+    G.g = prevG;
+  };
+
+  const renderSplitView = (drawFn) => {
+    const hdW = G.HD_W || 1280;
+    const hdH = G.HD_H || 720;
+    const buf = ensureSplitBuffer(hdW, hdH);
+    const isH = G.mp.viewMode === 'split_h';
+
+    buf.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    buf.ctx.clearRect(0, 0, hdW, hdH);
+    drawFn(buf.ctx);
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    if (isH) {
+      g.drawImage(buf.cv, 0, Math.round(hdH * 0.14), hdW, Math.round(hdH * 0.72), 0, 0, hdW, Math.round(hdH * 0.5));
+    } else {
+      g.drawImage(buf.cv, Math.round(hdW * 0.14), 0, Math.round(hdW * 0.72), hdH, 0, 0, Math.round(hdW * 0.5), hdH);
+    }
+
+    buf.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    buf.ctx.clearRect(0, 0, hdW, hdH);
+    withCamera2(() => drawFn(buf.ctx));
+    if (isH) {
+      g.drawImage(buf.cv, 0, Math.round(hdH * 0.14), hdW, Math.round(hdH * 0.72), 0, Math.round(hdH * 0.5), hdW, Math.round(hdH * 0.5));
+      const my = Math.round(hdH * 0.5);
+      g.fillStyle = '#040c1a';
+      g.fillRect(0, my - 3, hdW, 6);
+      const dg = g.createLinearGradient(0, my, hdW, my);
+      dg.addColorStop(0, '#f472b6'); dg.addColorStop(0.5, '#ffffff'); dg.addColorStop(1, '#38bdf8');
+      g.fillStyle = dg;
+      g.fillRect(0, my - 1, hdW, 2);
+      g.font = '800 13px "Segoe UI", sans-serif';
+      g.textAlign = 'right'; g.textBaseline = 'top';
+      g.fillStyle = '#f472b6'; g.fillText('P1 • CAM 3D', hdW - 14, 8);
+      g.fillStyle = '#38bdf8'; g.fillText('P2 • CAM 3D', hdW - 14, my + 8);
+    } else {
+      g.drawImage(buf.cv, Math.round(hdW * 0.14), 0, Math.round(hdW * 0.72), hdH, Math.round(hdW * 0.5), 0, Math.round(hdW * 0.5), hdH);
+      const mx = Math.round(hdW * 0.5);
+      g.fillStyle = '#040c1a';
+      g.fillRect(mx - 3, 0, 6, hdH);
+      const dg = g.createLinearGradient(mx, 0, mx, hdH);
+      dg.addColorStop(0, '#f472b6'); dg.addColorStop(0.5, '#ffffff'); dg.addColorStop(1, '#38bdf8');
+      g.fillStyle = dg;
+      g.fillRect(mx - 1, 0, 2, hdH);
+      g.font = '800 13px "Segoe UI", sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'top';
+      g.fillStyle = '#f472b6'; g.fillText('P1 • CAM 3D', mx * 0.5, 8);
+      g.fillStyle = '#38bdf8'; g.fillText('P2 • CAM 3D', mx * 1.5, 8);
+    }
     g.restore();
+  };
+
+  if (ph == 'tutorial') {
+    drawTutorial();
+  } else if (ph == 'lab_room') {
+    drawLabRoom();
+  } else if (ph == 'player_room') {
+    drawPlayerRoom();
+  } else if (ph == 'hall') {
+    if (isSplitScreenActive() && G.p2 && !G.hallDialog.active) {
+      renderSplitView((c) => { const sv = G.g; G.g = c; try { drawHall(); } finally { G.g = sv; } });
+    } else {
+      drawHall();
+    }
+  } else if (ph != 'boss') {
+    if (isSplitScreenActive() && G.p2 && !G.shopOpen && !G.bagOpen && !G.labModal) {
+      renderSplitView((c) => { const sv = G.g; G.g = c; try { drawCorr(); } finally { G.g = sv; } });
+    } else {
+      drawCorr();
+    }
+  } else {
+    if (isSplitScreenActive() && G.p2 && !isVictoryUIOpen()) {
+      renderSplitView(drawBossWorld3D);
+    } else {
+      drawBossWorld3D(g);
+    }
 
     if (wh < 0.5 && !isVictoryUIOpen() && !(G.win && G.wend && !G.lab)) {
       withLogicalOverlay(g, () => drawHUD());
@@ -777,18 +974,29 @@ export function draw() {
         ptx('Enter ou toque: reiniciar', W / 2, cy + 5, '#ffffff', 1);
       }
     }
-    if (G.paused) {
-      g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, (Math.min(H, 288) / 2 - 16) | 0, W, 24);
-      ptx('PAUSA', W / 2, (Math.min(H, 288) / 2 - 7) | 0, '#ffffff', 1);
+    if (G.win && !G.lab && !isVictoryUIOpen() && runRewards.noDamage && (runStats.hitsTaken | 0) === 0 && G.ph === 'boss') {
+      const py = 54;
+      const bw = 114;
+      const bx = ((W - bw) * 0.5) | 0;
+      g.fillStyle = 'rgba(8, 22, 42, 0.86)';
+      g.fillRect(bx, py, bw, 22);
+      g.strokeStyle = '#fde047';
+      g.lineWidth = 1.5;
+      g.strokeRect(bx + 0.5, py + 0.5, bw - 1, 21);
+      ptx('* PERFECT *', W / 2, py + 4, '#fde047', 1);
+      ptx('NO DAMAGE', W / 2, py + 13, '#86efac', 1);
     }
   });
 
-  // Telas HD nativas (1280x720): Contador de Combo, Pop-up CONTINUE? e Resultado DMC
+  // Telas HD nativas (1280x720): Contador de Combo, Pop-up CONTINUE?, Resultado DMC e Menu de Pausa
   if (isContinueModalOpen()) {
     drawContinueModalHD(g);
   } else if (isVictoryUIOpen()) {
     drawVictoryResultsHD(g);
   } else if (G.ph === 'boss') {
     drawComboHUD_HD(g);
+  }
+  if (G.paused) {
+    drawPauseMenuHD(g);
   }
 }

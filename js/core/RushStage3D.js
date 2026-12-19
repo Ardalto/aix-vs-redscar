@@ -303,12 +303,26 @@ export class RushCamera3D {
 
 export const RushStage = {
   cam: new RushCamera3D(1280, 720),
+  cam2: new RushCamera3D(1280, 720),
   parallax: new RushControladorParallax(),
   showGuides: false,
   useParallaxSkyInBoss: false,
   arenaPlatformsEnabled: true,
   calibBound: false,
 };
+
+/**
+ * Troca temporariamente a câmera 3D ativa para a câmera do Jogador 2 (usado na Tela Dividida 2P).
+ */
+export function withCamera2(fn) {
+  const prev = RushStage.cam;
+  RushStage.cam = RushStage.cam2;
+  try {
+    return fn();
+  } finally {
+    RushStage.cam = prev;
+  }
+}
 
 export const PLAYER_WALL_MARGIN_3D = 30;
 
@@ -618,24 +632,51 @@ export function updateRushStage3D(dt = 1 / 60) {
   if (RushStage.cam.width !== hdW || RushStage.cam.height !== hdH) {
     RushStage.cam.resize(hdW, hdH);
   }
+  if (RushStage.cam2.width !== hdW || RushStage.cam2.height !== hdH) {
+    RushStage.cam2.resize(hdW, hdH);
+  }
   const p = G.p;
+  const p2 = G.mp && G.mp.active ? G.p2 : null;
   if (p) {
-    let lx = p.x;
-    if (G.ph === 'hall') {
-      // No corredor contínuo, mapeia a posição relativa dentro da tela atual do corredor
-      lx = p.x - G.hallCamX;
-    }
     const halfW = getStageBoxHalfW(G.ph);
-    const { wx, wy } = logicalToWorld(lx, p.y, p.z != null ? p.z : LANE_DEFS[0].z);
     let bossWx = null;
     if (G.ph === 'boss' && G.v && G.v.vis !== 0) {
       bossWx = logicalToWorld(G.v.x, G.v.y, G.v.z != null ? G.v.z : LANE_DEFS[0].z).wx;
     }
-    RushStage.cam.atualizar(wx, Math.max(0, wy), halfW, dt, {
+
+    const isSplit = !!(p2 && G.mp.mode === 'local' && (G.mp.viewMode === 'split_h' || G.mp.viewMode === 'split_v'));
+    let lx1 = G.ph === 'hall' ? (p.x - G.hallCamX) : p.x;
+    let ly1 = p.y;
+    let lz1 = p.z != null ? p.z : LANE_DEFS[0].z;
+
+    // No Co-op Mesma Tela, enquadra o ponto médio entre P1 e P2 vivos
+    if (p2 && !isSplit && !p2.dead && !G.victoryCamera) {
+      const lx2 = G.ph === 'hall' ? (p2.x - G.hallCamX) : p2.x;
+      if (p.dead) {
+        lx1 = lx2; ly1 = p2.y; lz1 = p2.z != null ? p2.z : LANE_DEFS[0].z;
+      } else {
+        lx1 = (lx1 + lx2) * 0.5;
+        ly1 = (ly1 + p2.y) * 0.5;
+      }
+    }
+
+    const w1 = logicalToWorld(lx1, ly1, lz1);
+    RushStage.cam.atualizar(w1.wx, Math.max(0, w1.wy), halfW, dt, {
       isBoss: G.ph === 'boss',
       bossWx,
       victoryZoom: !!G.victoryCamera && G.ph === 'boss',
     });
+
+    if (p2) {
+      const lx2 = G.ph === 'hall' ? (p2.x - G.hallCamX) : p2.x;
+      const w2 = logicalToWorld(lx2, p2.y, p2.z != null ? p2.z : LANE_DEFS[0].z);
+      RushStage.cam2.atualizar(w2.wx, Math.max(0, w2.wy), halfW, dt, {
+        isBoss: G.ph === 'boss',
+        bossWx,
+        victoryZoom: !!G.victoryCamera && G.ph === 'boss',
+      });
+    }
+
     RushStage.parallax.atualizar(RushStage.cam.x, RushStage.cam.y, RushStage.cam.yawRad, RushStage.cam.pitchRad, dt);
   }
 }

@@ -10,7 +10,7 @@ import { AssetLoader } from '../core/AssetLoader.js';
 import { CFG, KM, tr, saveCFG, cfgOpen, openCfg } from '../core/ConfigManager.js';
 import { readPadDirections, isActionPressed } from '../core/GamepadAdapter.js';
 import { AU, sfx } from '../core/AudioEngine.js';
-import { lpt, useSize } from '../core/ViewportManager.js';
+import { canvasPoint, useSize } from '../core/ViewportManager.js';
 import { EventBus, EVENTS } from '../core/EventBus.js';
 import { PokiAdapter } from '../platform/PokiAdapter.js';
 import { LogoIntroVFX } from '../vfx/LogoIntroVFX.js';
@@ -22,6 +22,8 @@ import {
   sanitizePlayerName,
 } from '../systems/LeaderboardSystem.js';
 import { syncActiveCharProg } from '../systems/ProgressionSystem.js';
+import { openSinglePlayerLobby, openMultiplayerLobby, isMultiplayerLobbyOpen } from '../ui/MultiplayerLobbyUI.js';
+import { resetMultiplayerSession } from '../net/MultiplayerManager.js';
 
 const ROSTER = [
   { id: 'aix', label: 'AIX', subPt: 'Operadora Rosa', subEn: 'Pink Operator', cardMaior: 'rushCardRosaMaior', cardMenor: 'rushCardRosaMenor', glowColor: '255, 110, 210' },
@@ -331,7 +333,7 @@ function cycleCardDown() {
 
 export function menuInput(a) {
   const m = G.MS;
-  if (!m || cfgOpen()) return;
+  if (!m || cfgOpen() || isMultiplayerLobbyOpen()) return;
 
   if (m.scr === 'press') {
     if (a === 'ok') {
@@ -355,8 +357,11 @@ export function menuInput(a) {
 
   if (m.scr === 'main') {
     if (m.menuPending) return;
-    if (a === 'up' || a === 'down') {
-      m.sel = 1 - m.sel;
+    if (a === 'up') {
+      m.sel = (m.sel + 2) % 3;
+      sfx('mnav');
+    } else if (a === 'down') {
+      m.sel = (m.sel + 1) % 3;
       sfx('mnav');
     } else if (a === 'back') {
       m.scr = 'press';
@@ -365,10 +370,11 @@ export function menuInput(a) {
       sfx('mnav', 0.85);
     } else if (a === 'ok') {
       if (m.sel === 0) {
-        m.menuBlink = 0.45;
-        m.menuPending = true;
-        m.menuDelay = 0.48;
-        triggerOrbJump();
+        sfx('mok');
+        openSinglePlayerLobby();
+      } else if (m.sel === 1) {
+        sfx('mok');
+        openMultiplayerLobby();
       } else {
         sfx('mnav', 1.1);
         openCfg('ctl');
@@ -465,8 +471,7 @@ export function menuKey(e) {
   if (m.scr === 'reg') {
     e.preventDefault();
     if (e.repeat && c !== 'Backspace') return;
-    if (c === 'Enter') { confirmReg(); return; }
-    if (c === 'Escape') { menuInput('back'); return; }
+    if (c === 'Enter' || c === 'NumpadEnter') { confirmReg(); return; }
     if (c === 'Backspace') { applyRegChar('<'); return; }
     if (c === 'ArrowLeft') { menuInput('left'); return; }
     if (c === 'ArrowRight') { menuInput('right'); return; }
@@ -482,8 +487,8 @@ export function menuKey(e) {
   else if (c === 'ArrowDown' || c === 'KeyS') a = 'down';
   else if (c === 'ArrowLeft' || c === 'KeyA') a = 'left';
   else if (c === 'ArrowRight' || c === 'KeyD') a = 'right';
-  else if (c === 'Enter' || c === 'Space' || c === 'KeyZ' || KM[c] === 'J') a = 'ok';
-  else if (c === 'Escape' || c === 'Backspace' || c === 'KeyX' || KM[c] === 'S') a = 'back';
+  else if (c === 'Enter' || c === 'NumpadEnter' || c === 'Space' || c === 'KeyZ' || KM[c] === 'J') a = 'ok';
+  else if (c === 'Backspace' || c === 'KeyX' || KM[c] === 'S') a = 'back';
   else if (KM[c] === 'L') a = 'left';
   else if (KM[c] === 'R') a = 'right';
   if (a) { e.preventDefault(); if (!e.repeat) menuInput(a); }
@@ -506,20 +511,25 @@ export function menuPad(gp, B) {
 }
 
 export function menuPointer(e) {
-  if (cfgOpen() || !G.MS) return;
-  const lp = lpt(e);
+  if (cfgOpen() || isMultiplayerLobbyOpen() || !G.MS) return;
   const hdW = G.HD_W || 1280;
   const hdH = G.HD_H || 720;
-  const x = ((lp.x - G.CVR.x) * hdW) / Math.max(1, G.CVR.w);
-  const y = ((lp.y - G.CVR.y) * hdH) / Math.max(1, G.CVR.h);
+  const pt = canvasPoint(e, hdW, hdH);
+  const x = pt.x;
+  const y = pt.y;
   const m = G.MS;
 
+  const isConfirmModal = m.scr === 'char' && m.charSub === 'confirm_modal';
   for (let i = interactiveBoxes.length - 1; i >= 0; i--) {
     const b = interactiveBoxes[i];
+    if (isConfirmModal && b.action !== 'modal_confirm' && b.action !== 'modal_cancel' && b.action !== 'confirm' && b.action !== 'back') {
+      continue;
+    }
     if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
       if (b.action === 'press_start') menuInput('ok');
       else if (b.action === 'menu_start') { m.sel = 0; menuInput('ok'); }
-      else if (b.action === 'menu_options') { m.sel = 1; menuInput('ok'); }
+      else if (b.action === 'menu_multi') { m.sel = 1; menuInput('ok'); }
+      else if (b.action === 'menu_options') { m.sel = 2; menuInput('ok'); }
       else if (b.action === 'cycle_up') cycleCardUp();
       else if (b.action === 'cycle_down') cycleCardDown();
       else if (b.action === 'select_front_card') { m.charSub = 'expanded'; m.charExpand = 0; m.charGridMaskW = 180; sfx('mok'); }
@@ -545,6 +555,11 @@ export function menuPointer(e) {
     }
   }
   if (m.scr === 'press') menuInput('ok');
+}
+
+export function goToCharFromLobby() {
+  if (!G.MS) return;
+  goToChar();
 }
 
 export function startGameFromMenu() {
@@ -670,8 +685,8 @@ function drawOrbbySprite(ctx, cx, cy, sizePx, alphaOverride = 1) {
 }
 
 function drawFooterHints(ctx, W, H, showConfirm = true, showBack = true) {
-  const rightEdge = W - 36;
-  const y = H - 34;
+  const rightEdge = W - 40;
+  const y = H - 42;
   ctx.save();
   ctx.textBaseline = 'middle';
   let cursorX = rightEdge;
@@ -679,30 +694,30 @@ function drawFooterHints(ctx, W, H, showConfirm = true, showBack = true) {
 
   if (showBack) {
     const label = en ? 'Back' : 'Voltar';
-    ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
+    ctx.font = '500 21px "Segoe UI", system-ui, sans-serif';
     const tw = ctx.measureText(label).width;
-    const r = 10, totalW = r * 2 + 7 + tw, sx = cursorX - totalW;
-    ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 1.6;
+    const r = 15, totalW = r * 2 + 10 + tw, sx = cursorX - totalW;
+    ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 2.2;
     ctx.beginPath(); ctx.arc(sx + r, y, r, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = '#ff6b85'; ctx.font = '700 11px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#ff6b85'; ctx.font = '700 16px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('X', sx + r, y + 0.5);
-    ctx.fillStyle = '#e6f4ff'; ctx.font = '500 14px "Segoe UI", sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText(label, sx + r * 2 + 7, y + 0.5);
-    interactiveBoxes.push({ action: 'back', x: sx - 8, y: y - 18, w: totalW + 16, h: 36 });
-    cursorX = sx - 24;
+    ctx.fillStyle = '#e6f4ff'; ctx.font = '500 21px "Segoe UI", sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(label, sx + r * 2 + 10, y + 0.5);
+    interactiveBoxes.push({ action: 'back', x: sx - 10, y: y - 26, w: totalW + 20, h: 52 });
+    cursorX = sx - 34;
   }
   if (showConfirm) {
     const label = en ? 'Confirm' : 'Confirmar';
-    ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
+    ctx.font = '500 21px "Segoe UI", system-ui, sans-serif';
     const tw = ctx.measureText(label).width;
-    const r = 10, totalW = r * 2 + 7 + tw, sx = cursorX - totalW;
-    ctx.strokeStyle = '#4cd964'; ctx.lineWidth = 1.6;
+    const r = 15, totalW = r * 2 + 10 + tw, sx = cursorX - totalW;
+    ctx.strokeStyle = '#4cd964'; ctx.lineWidth = 2.2;
     ctx.beginPath(); ctx.arc(sx + r, y, r, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = '#6be882'; ctx.font = '700 11px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#6be882'; ctx.font = '700 16px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('V', sx + r, y + 0.5);
-    ctx.fillStyle = '#e6f4ff'; ctx.font = '500 14px "Segoe UI", sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText(label, sx + r * 2 + 7, y + 0.5);
-    interactiveBoxes.push({ action: 'confirm', x: sx - 8, y: y - 18, w: totalW + 16, h: 36 });
+    ctx.fillStyle = '#e6f4ff'; ctx.font = '500 21px "Segoe UI", sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(label, sx + r * 2 + 10, y + 0.5);
+    interactiveBoxes.push({ action: 'confirm', x: sx - 10, y: y - 26, w: totalW + 20, h: 52 });
   }
   ctx.restore();
 }
@@ -896,28 +911,29 @@ function drawCharSelect(ctx, W, H) {
   }
 
   if (m.charSub === 'confirm_modal') {
-    const mw = 280, mh = 132, mx = W * 0.5 - mw * 0.5, my = H * 0.5 - mh * 0.5;
+    const mw = Math.min(W - 40, 420), mh = 198, mx = W * 0.5 - mw * 0.5, my = H * 0.5 - mh * 0.5;
     ctx.save();
     ctx.fillStyle = 'rgba(6, 15, 34, 0.94)';
-    ctx.strokeStyle = 'rgba(118, 224, 255, 0.8)'; ctx.lineWidth = 1.6;
+    ctx.strokeStyle = 'rgba(118, 224, 255, 0.85)'; ctx.lineWidth = 2.2;
     ctx.fillRect(mx, my, mw, mh); ctx.strokeRect(mx, my, mw, mh);
-    ctx.fillStyle = '#e8f6ff'; ctx.font = '600 15px "Segoe UI", sans-serif';
+    ctx.fillStyle = '#e8f6ff'; ctx.font = '600 22px "Segoe UI", sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const def = ROSTER[m.charQueue[0]];
-    ctx.fillText(CFG.lang === 'en' ? `Confirm ${def.label}?` : `Confirmar ${def.label}?`, W * 0.5, my + 32);
-    const bw = 108, bh = 36, by = my + 68, x1 = W * 0.5 - bw - 10, x2 = W * 0.5 + 10;
+    ctx.fillText(CFG.lang === 'en' ? `Confirm ${def.label}?` : `Confirmar ${def.label}?`, W * 0.5, my + 48);
+    const bw = Math.min(162, Math.floor((mw - 52) * 0.5)), bh = 54, by = my + 102, halfGap = 12;
+    const x1 = W * 0.5 - bw - halfGap, x2 = W * 0.5 + halfGap;
     const drawBtn = (bx, lbl, sel) => {
       ctx.fillStyle = sel ? 'rgba(44, 148, 232, 0.58)' : 'rgba(14, 34, 72, 0.68)';
       ctx.strokeStyle = sel ? '#8ce8ff' : 'rgba(118, 224, 255, 0.35)';
       ctx.fillRect(bx, by, bw, bh); ctx.strokeRect(bx, by, bw, bh);
-      ctx.fillStyle = '#ffffff'; ctx.font = '600 13px "Segoe UI", sans-serif';
+      ctx.fillStyle = '#ffffff'; ctx.font = '600 19px "Segoe UI", sans-serif';
       ctx.fillText(lbl, bx + bw * 0.5, by + bh * 0.5);
     };
     drawBtn(x1, tr('confirm'), m.modalChoice === 0);
     drawBtn(x2, tr('cancel'), m.modalChoice === 1);
     ctx.restore();
-    interactiveBoxes.push({ action: 'modal_confirm', x: x1, y: by, w: bw, h: bh });
-    interactiveBoxes.push({ action: 'modal_cancel', x: x2, y: by, w: bw, h: bh });
+    interactiveBoxes.push({ action: 'modal_confirm', x: x1 - 4, y: by - 4, w: bw + 8, h: bh + 8 });
+    interactiveBoxes.push({ action: 'modal_cancel', x: x2 - 4, y: by - 4, w: bw + 8, h: bh + 8 });
   }
   drawFooterHints(ctx, W, H, true, true);
 }
@@ -1032,10 +1048,10 @@ export function menuDraw() {
         m.orb.mat = 0;
       }
       const alpha = clamp01((logoVfx.elapsedTime - 2.2) / 0.45);
-      const py = H * 0.65;
+      const py = H * 0.72;
       const txt = CFG.lang === 'en' ? 'Press Start' : 'Pressione Iniciar';
       ctx.save();
-      ctx.font = '500 20px "Segoe UI", system-ui, sans-serif';
+      ctx.font = '500 30px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const tw = ctx.measureText(txt).width;
       const blink = m.pressBlink > 0 && Math.sin(((0.45 - m.pressBlink) / 0.45) * Math.PI * 6) > 0;
@@ -1045,30 +1061,32 @@ export function menuDraw() {
       ctx.fillText(txt, W * 0.5, py);
       ctx.restore();
 
-      const orbX = W * 0.5 - tw * 0.5 - 26;
-      drawOrbbySprite(ctx, orbX, py, 28, alpha);
-      interactiveBoxes.push({ action: 'press_start', x: orbX - 20, y: py - 24, w: tw + 66, h: 48 });
+      const orbX = W * 0.5 - tw * 0.5 - 39;
+      drawOrbbySprite(ctx, orbX, py, 42, alpha);
+      interactiveBoxes.push({ action: 'press_start', x: orbX - 30, y: py - 36, w: tw + 100, h: 72 });
     }
   } else if (m.scr === 'main') {
     const cx = W * 0.5, cy = H * 0.5;
+    const en = CFG.lang === 'en';
     const opts = [
-      { label: tr('start'), y: cy - 18, action: 'menu_start' },
-      { label: tr('options'), y: cy + 20, action: 'menu_options' },
+      { label: en ? '1 Player (Single)' : '1 Jogador (Solo)', y: cy - 52, action: 'menu_start' },
+      { label: en ? '2 Players (Multiplayer)' : '2 Jogadores (Multi)', y: cy + 4, action: 'menu_multi' },
+      { label: tr('options'), y: cy + 60, action: 'menu_options' },
     ];
-    const tx = cx - 42, orbX = tx - 28;
+    const tx = cx - 122, orbX = tx - 42;
     ctx.save();
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.font = '500 20px "Segoe UI", system-ui, sans-serif';
+    ctx.font = '500 30px "Segoe UI", system-ui, sans-serif';
     opts.forEach((o, i) => {
       const sel = i === m.sel;
       const flash = m.menuBlink > 0 && i === 0 && Math.sin(((0.45 - m.menuBlink) / 0.45) * Math.PI * 6) > 0;
       ctx.fillStyle = flash ? '#ffffff' : sel ? 'rgba(245, 250, 255, 0.98)' : 'rgba(195, 218, 245, 0.68)';
       ctx.fillText(o.label, tx, o.y);
       const tw = ctx.measureText(o.label).width;
-      interactiveBoxes.push({ action: o.action, x: orbX - 18, y: o.y - 18, w: tw + 64, h: 36 });
+      interactiveBoxes.push({ action: o.action, x: orbX - 28, y: o.y - 26, w: tw + 96, h: 52 });
     });
     ctx.restore();
-    drawOrbbySprite(ctx, orbX, opts[m.sel].y, 26, 1);
+    drawOrbbySprite(ctx, orbX, (opts[m.sel] || opts[0]).y, 39, 1);
     drawFooterHints(ctx, W, H, true, true);
   } else if (m.scr === 'char') {
     drawCharSelect(ctx, W, H);
@@ -1077,33 +1095,33 @@ export function menuDraw() {
     ctx.save();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = '#9fe6ff';
-    ctx.font = '700 22px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText(tr('diffT'), cx, cy - 92);
+    ctx.font = '700 33px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(tr('diffT'), cx, cy - 124);
 
-    const tx = cx - 48, orbX = tx - 28;
+    const tx = cx - 72, orbX = tx - 42;
     ctx.textAlign = 'left';
-    ctx.font = '500 19px "Segoe UI", system-ui, sans-serif';
+    ctx.font = '500 28px "Segoe UI", system-ui, sans-serif';
     DIFF_LIST.forEach((d, i) => {
-      const ry = cy - 42 + i * 36;
+      const ry = cy - 56 + i * 52;
       const sel = i === m.diffIdx;
       const flash = m.diffBlink > 0 && sel && Math.sin(((0.42 - m.diffBlink) / 0.42) * Math.PI * 10) > 0;
       ctx.fillStyle = flash ? '#ffffff' : sel ? '#ffffff' : 'rgba(195, 218, 245, 0.68)';
       const lbl = tr(d.key);
       ctx.fillText(lbl, tx, ry);
       const tw = ctx.measureText(lbl).width;
-      interactiveBoxes.push({ action: 'diff_pick', idx: i, x: orbX - 18, y: ry - 16, w: tw + 80, h: 32 });
+      interactiveBoxes.push({ action: 'diff_pick', idx: i, x: orbX - 28, y: ry - 24, w: tw + 115, h: 48 });
     });
 
     const cur = DIFF_LIST[m.diffIdx] || DIFF_LIST[1];
     const desc = tr(cur.descKey);
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#8fc4de'; ctx.font = '500 14px "Segoe UI", sans-serif';
-    ctx.fillText(desc[0], cx, cy + 124);
-    ctx.fillStyle = '#ffe066'; ctx.font = '600 14px "Segoe UI", sans-serif';
-    ctx.fillText(desc[1], cx, cy + 146);
+    ctx.fillStyle = '#8fc4de'; ctx.font = '500 20px "Segoe UI", sans-serif';
+    ctx.fillText(desc[0], cx, cy + 162);
+    ctx.fillStyle = '#ffe066'; ctx.font = '600 20px "Segoe UI", sans-serif';
+    ctx.fillText(desc[1], cx, cy + 190);
     ctx.restore();
 
-    drawOrbbySprite(ctx, orbX, cy - 42 + m.diffIdx * 36, 26, 1);
+    drawOrbbySprite(ctx, orbX, cy - 56 + m.diffIdx * 52, 39, 1);
     drawFooterHints(ctx, W, H, true, true);
   } else if (m.scr === 'reg') {
     drawRegScreen(ctx, W, H);

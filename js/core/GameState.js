@@ -14,7 +14,7 @@ export const HALL_FLOOR = 246;
 export const BOSS_WALL_INSET = 64;
 export const BOSS_CEILING = 21;
 export const PLAYER_HALF_W = 16;
-export const PLAYER_HEAD_H = 38;
+export const PLAYER_HEAD_H = 33;
 export const BOSS_HALF_W = 32;
 export const BOSS_HEAD_H = 58;
 export const DH = 131;
@@ -82,13 +82,17 @@ export const G = {
   // Controles em tempo real
   K: {},
   PK: {},
+  K2: {},
+  PK2: {},
   PG: {},
+  mp: null,
   inputMode: 'kb',
   gpFamily: 'xbox',
   tut: null,
 
   // Dificuldade e personagens
   DF: DIFS.n,
+  encounter: null,
   FR: null,
   FRZ: null,
   CH: {},
@@ -97,12 +101,15 @@ export const G = {
   // Simulação de gameplay
   T: 0,
   p: null,
+  p2: null,
+  CUR2: null,
   v: null,
   S: [],
   eb: [],
   fires: [],
   parts: [], // ATENÇÃO: partículas visuais (NUNCA usar para moeda de peças)
   sc: [],
+  sc2: null,
   win: 0,
   over: 0,
   shake: 0,
@@ -178,14 +185,36 @@ export function dot(x, y, r) {
 export const hit = (a, b) =>
   a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
-export const pb = () => ({ x: G.p.x - 6, y: G.p.y - 30, w: 12, h: 30 });
+/**
+ * Altura exata do topo da cabeça do personagem jogável ativo (AIX / AIZ) em relação aos pés (G.p.y),
+ * acompanhando o sprite real em cada pose (idle, corrida, pulo, dash) para que a cabeça trace
+ * exatamente a linha superior do colisor do jogador.
+ */
+export function getPlayerHeadHeight() {
+  const isAiz = !!(G.CUR && G.CUR.id === 'aiz');
+  if (G.p && G.p.headH >= 22 && G.p.headH <= 36) {
+    return G.p.headH;
+  }
+  if (G.p && G.p.dash > 0) return isAiz ? 28 : 26;
+  if (G.p && !G.p.on) return isAiz ? 34 : 33;
+  return isAiz ? 33 : 32;
+}
+
+export const pb = () => {
+  const h = getPlayerHeadHeight();
+  const hw = G.CUR && G.CUR.id === 'aiz' ? 7 : 6;
+  return { x: G.p.x - hw, y: G.p.y - h, w: hw * 2, h };
+};
 export const bossLeanX = () => {
   const { v } = G;
   return (v.s == 'dh' && v.t > 14) || v.s == 'ch' ? v.f * 3 : 0;
 };
 export const vb = () => {
+  const sc = (G.v && G.v.scale) || 1;
   const x = G.v.x + bossLeanX();
-  return { x: x - 23, y: G.v.y - BOSS_HEAD_H, w: 46, h: BOSS_HEAD_H };
+  const hw = Math.round(23 * sc);
+  const hh = Math.round(BOSS_HEAD_H * sc);
+  return { x: x - hw, y: G.v.y - hh, w: hw * 2, h: hh };
 };
 export const bossShieldBox = () => {
   const { v, W } = G;
