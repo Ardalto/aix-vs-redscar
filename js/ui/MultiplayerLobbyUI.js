@@ -20,6 +20,7 @@ import {
   connectSignaling, disconnectSignaling, pairWebHIDKeyboard, resetMultiplayerSession,
   createOnlineRaidRoom, joinOnlineRaidByCode, startRaidMatchmaking, cancelRaidMatchmaking,
   syncMyOnlineProfile, sendOnlineRaidStart,
+  connectPhoneController, disconnectPhoneController,
 } from '../net/MultiplayerManager.js';
 
 let _el = null;
@@ -139,8 +140,12 @@ const EXPLANATIONS = {
   'p1:phone_qr': {
     cat: 'CONTROLE PELO TELEFONE (P1)',
     title: 'Usar Telefone como Controle Sem Fio (P1)',
-    desc: 'Transforma seu celular em controle gamer sem fio via navegador (controller.html) sem instalar app.',
-    bullets: ['Funciona no mesmo Wi-Fi/Hotspot com INICIAR_SERVIDOR_LAN.bat aberto.'],
+    desc: 'Transforma seu celular em controle gamer sem fio direto no navegador (controller.html), sem instalar app e sem precisar de servidor local!',
+    bullets: [
+      'Conecta automaticamente via Supabase (funciona no Wi-Fi, 4G/5G e GitHub Pages).',
+      'Também aceita rede local offline se INICIAR_SERVIDOR_LAN.bat estiver aberto.',
+      'Controla menus, seleção de personagem, batalha 3D e vibra ao levar dano!',
+    ],
   },
   'p2:kb_split': {
     cat: 'CONTROLE DO JOGADOR 2',
@@ -166,8 +171,11 @@ const EXPLANATIONS = {
   'p2:phone_qr': {
     cat: 'CONTROLE PELO TELEFONE (P2)',
     title: 'Telefone como Controle Sem Fio (P2)',
-    desc: 'Permite que o Jogador 2 use o próprio celular como controle sem fio via QR Code.',
-    bullets: ['Requer INICIAR_SERVIDOR_LAN.bat rodando no mesmo Wi-Fi/Hotspot.'],
+    desc: 'Permite que o Jogador 2 use o próprio celular como controle sem fio via QR Code no navegador.',
+    bullets: [
+      'Conecta automaticamente via Supabase (Wi-Fi ou 4G/5G) — basta escanear o QR Code!',
+      'Se INICIAR_SERVIDOR_LAN.bat estiver aberto, usa conexão LAN offline ultrarrápida.',
+    ],
   },
   'char:aiz': {
     cat: 'PERSONAGEM DO JOGADOR 2',
@@ -298,7 +306,10 @@ function buildDOM() {
         <!-- ==================== PAINEL PRINCIPAL: ONLINE RAID 2P ==================== -->
         <div id="mpl-online-pane" style="display:flex;flex-direction:column;gap:10px">
           <div class="mpl-field" id="mpl-f-profile">
-            <label><span>Seu Perfil na Raid Online</span><span>P1 / P2</span></label>
+            <label>
+              <span>Seu Perfil na Raid Online</span>
+              <button class="mpl-offline-tab" id="mpl-toggle-phone-online" type="button" title="Usar seu celular como controle sem fio">📱 Celular como Controle</button>
+            </label>
             <div class="mpl-grid3">
               <input class="mpl-input" id="mpl-on-name" maxlength="10" placeholder="SEU NOME" autocomplete="off">
               <select class="mpl-select" id="mpl-on-char">
@@ -471,7 +482,7 @@ function buildDOM() {
             <div class="mpl-url" id="mpl-qr-phone-url"></div>
             <div class="mpl-row" style="width:100%">
               <button class="mpl-btn" style="flex:1" id="mpl-copy-phone">Copiar Link Controle</button>
-              <button class="mpl-btn" style="flex:1" id="mpl-ws-connect2">Conectar LAN</button>
+              <button class="mpl-btn" style="flex:1" id="mpl-ws-connect2">Reconectar</button>
             </div>
             <canvas class="mpl-qr-cv" id="mpl-qr-phone-cv" width="180" height="180"></canvas>
           </div>
@@ -632,9 +643,18 @@ function buildDOM() {
     const showLanServerQR = !isSingle && !isOnlineTab && MP.mode === 'lan';
     const showServerQR = showOnlineInviteQR || showLanServerQR;
 
-    const p1Phone = !isOnlineTab && MP.p1Input === 'phone_qr';
+    const onlinePhoneOn = isOnlineTab && MP.p1Input === 'phone_qr';
+    const p1Phone = MP.p1Input === 'phone_qr';
     const p2Phone = !isSingle && !isOnlineTab && MP.p2Input === 'phone_qr';
     const showPhoneQR = p1Phone || p2Phone;
+
+    const onlinePhoneBtn = root.querySelector('#mpl-toggle-phone-online');
+    if (onlinePhoneBtn) {
+      onlinePhoneBtn.classList.toggle('act', onlinePhoneOn);
+      onlinePhoneBtn.textContent = onlinePhoneOn
+        ? (MP.phoneP1Connected ? '📱 Celular P1 OK' : '📱 Celular: ON')
+        : '📱 Celular como Controle';
+    }
 
     if (p1Phone && !p2Phone) phoneQrSlot = 1;
     else if (!p1Phone && p2Phone) phoneQrSlot = 2;
@@ -675,7 +695,7 @@ function buildDOM() {
     }
 
     // Status e Badges inferiores
-    root.querySelector('#mpl-room-badge').textContent = (isOnlineTab && !MP.onlineRoomOpen)
+    root.querySelector('#mpl-room-badge').textContent = (isOnlineTab && !MP.onlineRoomOpen && !MP.phoneChannelOpen)
       ? 'SALA: --'
       : 'SALA: ' + MP.roomCode;
 
@@ -698,24 +718,33 @@ function buildDOM() {
         peerEl.className = 'mpl-badge ok';
       }
     } else if (MP.phoneP1Connected && isSingle) {
-      peerEl.textContent = `TELEFONE P1 OK (${MP.pingMs || 3}ms)`;
+      peerEl.textContent = `📱 CELULAR P1 OK (${MP.phoneTransport === 'lan' ? 'LAN' : 'ONLINE'})`;
+      peerEl.className = 'mpl-badge ok';
+    } else if (MP.phoneP1Connected || MP.phoneP2Connected) {
+      const who = [MP.phoneP1Connected ? 'P1' : '', MP.phoneP2Connected ? 'P2' : ''].filter(Boolean).join('+');
+      peerEl.textContent = `📱 CELULAR ${who} OK`;
       peerEl.className = 'mpl-badge ok';
     } else if (MP.peerConnected) {
       peerEl.textContent = MP.peerType === 'phone'
         ? `TELEFONE OK (${MP.pingMs || 3}ms)`
         : `LAN / P2 OK (${MP.pingMs || 5}ms)`;
       peerEl.className = 'mpl-badge ok';
+    } else if (showPhoneQR && MP.phoneChannelOpen) {
+      peerEl.textContent = '📱 ESCANEIE O QR CODE';
+      peerEl.className = 'mpl-badge warn';
     } else {
-      peerEl.textContent = (showLanServerQR || showPhoneQR) ? 'AGUARDANDO LAN' : (isSingle ? 'SOLO PRONTO' : 'LOCAL PRONTO');
+      peerEl.textContent = showLanServerQR ? 'AGUARDANDO LAN' : (showPhoneQR ? 'CONECTANDO...' : (isSingle ? 'SOLO PRONTO' : 'LOCAL PRONTO'));
       peerEl.className = (showLanServerQR || showPhoneQR) ? 'mpl-badge' : 'mpl-badge ok';
     }
 
     root.querySelector('#mpl-status-txt').textContent = MP.statusText || (
       isOnlineTab
         ? 'Escolha Buscar Companheiro, Criar Sala ou digite um código.'
-        : (showLanServerQR || showPhoneQR
-          ? 'Escaneie o QR Code ao lado com INICIAR_SERVIDOR_LAN.bat rodando.'
-          : 'Tudo pronto! Clique em Iniciar.')
+        : (showPhoneQR
+          ? 'Escaneie o QR Code com o celular para conectar (Online via Supabase)!'
+          : (showLanServerQR
+            ? 'Escaneie o QR Code ao lado com INICIAR_SERVIDOR_LAN.bat rodando.'
+            : 'Tudo pronto! Clique em Iniciar.'))
     );
 
     setExplain(_activeExplainKey, root.querySelector('.mpl-field.active, .mpl-action-box.active'));
@@ -794,6 +823,20 @@ function buildDOM() {
     }
   });
 
+  root.querySelector('#mpl-toggle-phone-online').onclick = async () => {
+    sfx('mnav', 1.15);
+    if (MP.p1Input === 'phone_qr') {
+      MP.p1Input = 'default';
+      disconnectPhoneController();
+      MP.statusText = 'Controle pelo celular desativado.';
+    } else {
+      MP.p1Input = 'phone_qr';
+      setExplain('p1:phone_qr', null);
+      await connectPhoneController();
+    }
+    refresh();
+  };
+
   // Alternância discreta entre Online Raid 2P e Offline / LAN
   root.querySelector('#mpl-offline-tab').onclick = async () => {
     sfx('mnav', 1.1);
@@ -842,11 +885,13 @@ function buildDOM() {
   });
   bindSelect('#mpl-p1-sel', '#mpl-f-p1', (v) => 'p1:' + v, (v) => {
     MP.p1Input = v;
-    if (v === 'phone_qr') connectSignaling();
+    if (v === 'phone_qr') connectPhoneController();
+    else if (MP.p2Input !== 'phone_qr') disconnectPhoneController();
   });
   bindSelect('#mpl-p2-sel', '#mpl-f-p2', (v) => 'p2:' + v, (v) => {
     MP.p2Input = v;
-    if (v === 'phone_qr') connectSignaling();
+    if (v === 'phone_qr') connectPhoneController();
+    else if (MP.p1Input !== 'phone_qr') disconnectPhoneController();
   });
   bindSelect('#mpl-char-sel', '#mpl-f-char', (v) => 'char:' + v, (v) => {
     MP.p2Char = v;
@@ -876,7 +921,12 @@ function buildDOM() {
     refresh();
   };
   root.querySelector('#mpl-ws-connect').onclick = doReconnect;
-  root.querySelector('#mpl-ws-connect2').onclick = doReconnect;
+  root.querySelector('#mpl-ws-connect2').onclick = async () => {
+    sfx('mnav');
+    await probeLanServer();
+    await connectPhoneController();
+    refresh();
+  };
 
   root.querySelector('#mpl-hid-p1').onclick = async () => { await pairWebHIDKeyboard(1); refresh(); };
   root.querySelector('#mpl-hid-p2').onclick = async () => { await pairWebHIDKeyboard(2); refresh(); };
@@ -964,7 +1014,7 @@ export async function openSinglePlayerLobby() {
   const startBtn = el.querySelector('#mpl-start');
   if (startBtn) setTimeout(() => { try { startBtn.focus(); } catch {} }, 20);
   await probeLanServer();
-  if (MP.lanDetected && MP.p1Input === 'phone_qr') connectSignaling();
+  if (MP.p1Input === 'phone_qr') await connectPhoneController();
   el._refresh();
   if (_statusTimer) clearInterval(_statusTimer);
   _statusTimer = setInterval(() => {

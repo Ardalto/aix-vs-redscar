@@ -10,7 +10,7 @@ import { fit, lpt, canvasPoint, toggleOrient, toggleFullscreen } from './Viewpor
 import { initInputMode, setInputMode } from './InputHints.js';
 import { PokiAdapter } from '../platform/PokiAdapter.js';
 import { toggleRushCalibDrawer } from './RushStage3D.js';
-import { handleMultiplayerKey, pollMultiplayerInputs } from '../net/MultiplayerManager.js';
+import { MP, handleMultiplayerKey, pollMultiplayerInputs } from '../net/MultiplayerManager.js';
 import { isMultiplayerLobbyOpen, lobbyKey } from '../ui/MultiplayerLobbyUI.js';
 import { isGlobalRankModalOpen, globalRankKey } from '../systems/LeaderboardSystem.js';
 import {
@@ -110,9 +110,72 @@ export function clearInputs() {
   for (const k in G.K) G.K[k] = 0;
 }
 
+const _prevPhoneUI = { L: 0, R: 0, U: 0, DN: 0, J: 0, S: 0 };
+
+function makeSyntheticKey(code) {
+  return { code, key: '', repeat: false, preventDefault() {} };
+}
+
+function pollPhoneP1UiNavigation() {
+  const r = MP.remoteP1;
+  const latch = MP.remoteP1Latch || {};
+  if (!MP.phoneP1Connected || !r) return;
+  const edge = (k) => !!((r[k] && !_prevPhoneUI[k]) || latch[k]);
+  const eL = edge('L');
+  const eR = edge('R');
+  const eU = edge('U');
+  const eDN = edge('DN');
+  const eJ = edge('J');
+  const eS = edge('S');
+  for (const k of ['L', 'R', 'U', 'DN', 'J', 'S', 'D', 'LANE']) latch[k] = 0;
+  _prevPhoneUI.L = r.L ? 1 : 0;
+  _prevPhoneUI.R = r.R ? 1 : 0;
+  _prevPhoneUI.U = r.U ? 1 : 0;
+  _prevPhoneUI.DN = r.DN ? 1 : 0;
+  _prevPhoneUI.J = r.J ? 1 : 0;
+  _prevPhoneUI.S = r.S ? 1 : 0;
+
+  if (!eL && !eR && !eU && !eDN && !eJ && !eS) return;
+  if (isGlobalRankModalOpen() || isMultiplayerLobbyOpen() || cfgOpen()) return;
+
+  const dispatchKey = (fn) => {
+    if (eU) fn(makeSyntheticKey('ArrowUp'));
+    else if (eDN) fn(makeSyntheticKey('ArrowDown'));
+    else if (eL) fn(makeSyntheticKey('ArrowLeft'));
+    else if (eR) fn(makeSyntheticKey('ArrowRight'));
+    else if (eJ) fn(makeSyntheticKey('Enter'));
+    else if (eS) fn(makeSyntheticKey('Backspace'));
+  };
+
+  if (G.scene === 'title') {
+    dispatchKey(_hooks.menuKey);
+    return;
+  }
+  if (G.scene !== 'play') return;
+
+  if (G.paused) { dispatchKey(_hooks.pauseKey); return; }
+  if (G.hallDialog && G.hallDialog.active) {
+    if (eL) G.hallDialog.choice = 0;
+    else if (eR) G.hallDialog.choice = 1;
+    else if (eJ) _hooks.confirmHallDialog();
+    else if (eS) { G.hallDialog.choice = 1; _hooks.confirmHallDialog(); }
+    return;
+  }
+  if (G.bagOpen) { dispatchKey(_hooks.bagKey); return; }
+  if (G.labModal) { dispatchKey(_hooks.labModalKey); return; }
+  if (G.shopOpen) { dispatchKey(_hooks.shopKey); return; }
+  if (G.over > 90 && eJ) { _hooks.resetGameplay(); return; }
+  if (eDN) {
+    if (_hooks.isNearTerminal()) { _hooks.openShop(); return; }
+    const labSt = _hooks.getNearestLabStation();
+    if (labSt) { _hooks.activateLabStation(labSt); return; }
+  }
+}
+
 export function pollPad() {
   if (PokiAdapter.inBreak) return;
   pollMultiplayerInputs();
+  pollPhoneP1UiNavigation();
 
   // Atualiza ao vivo a tela de Opções > Joystick mesmo quando nenhum botão foi apertado ainda
   if (cfgOpen()) {

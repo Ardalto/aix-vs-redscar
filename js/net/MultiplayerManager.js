@@ -26,6 +26,10 @@ import {
   updateOnlineRoomPresence,
   broadcastOnlineRoom,
   leaveOnlineRaidRoom,
+  joinPhoneControllerChannel,
+  sendPhoneControllerMessage,
+  leavePhoneControllerChannel,
+  isPhoneControllerChannelOpen,
 } from './SupabaseOnline.js';
 
 // Bitmask compacto para transporte de controles (1 byte/uint16 a 60Hz)
@@ -143,6 +147,8 @@ export const MP = {
   peerType: '',        // 'phone' | 'browser'
   phoneP1Connected: false,
   phoneP2Connected: false,
+  phoneChannelOpen: false,
+  phoneTransport: 'idle', // 'idle' | 'supabase' | 'lan'
   pingMs: 0,
   statusText: '',
 
@@ -160,6 +166,7 @@ export const MP = {
   kbP2: {},
   gpP2: {},
   remoteP1: {},
+  remoteP1Latch: {},
   remoteP2: {},
   remoteState: null,
 
@@ -230,26 +237,177 @@ export async function probeLanServer() {
   return null;
 }
 
+const PUBLIC_PAGES_BASE = 'https://ardalto.github.io/aix-vs-redscar/';
+
 /**
  * Monta a URL completa do Controle Mobile (controller.html) para o QR Code.
+ * - Se o servidor LAN offline estiver ativo, gera link LAN direto (sem internet).
+ * - Se aberto em localhost/file:// sem servidor LAN, aponta para o controller.html público
+ *   conectado à MESMA sala no Supabase Realtime (assim o celular consegue abrir ao escanear o QR!).
+ * - Se aberto no GitHub Pages ou IP da rede local, usa a própria origem com transporte online Supabase.
  */
 export function getControllerQRUrl(slot = 2) {
-  const baseOrigin = MP.lanDetected && MP.lanIp
-    ? `http://${MP.lanIp}:${MP.lanPort}`
-    : (typeof location !== 'undefined' && location.origin && location.origin !== 'null'
-      ? location.origin
-      : 'http://192.168.0.100:8080');
-  const pathBase = typeof location !== 'undefined' && location.pathname
-    ? location.pathname.replace(/[^/]*$/, '')
-    : '/';
-  const cleanBase = baseOrigin + (pathBase.endsWith('/') ? pathBase : pathBase + '/');
+  if (MP.lanDetected && MP.lanIp) {
+    const cleanBase = `http://${MP.lanIp}:${MP.lanPort}/`;
+    const params = new URLSearchParams({
+      room: MP.roomCode,
+      slot: String(slot),
+      transport: 'lan',
+    });
+    if (MP.wsUrl) params.set('ws', MP.wsUrl);
+    return `${cleanBase}controller.html?${params.toString()}`;
+  }
+
+  let cleanBase = PUBLIC_PAGES_BASE;
+  try {
+    if (typeof location !== 'undefined' && (location.protocol === 'http:' || location.protocol === 'https:')) {
+      const host = location.hostname || '';
+      const isLoopback = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+      if (!isLoopback) {
+        const pathBase = location.pathname ? location.pathname.replace(/[^/]*$/, '') : '/';
+        cleanBase = location.origin + (pathBase.endsWith('/') ? pathBase : pathBase + '/');
+      }
+    }
+  } catch {}
+
   const params = new URLSearchParams({
     room: MP.roomCode,
     slot: String(slot),
-    mode: MP.mode === 'online' ? 'online' : 'lan',
+    transport: 'online',
   });
-  if (MP.wsUrl) params.set('ws', MP.wsUrl);
   return `${cleanBase}controller.html?${params.toString()}`;
+}
+
+/**
+ * URL local na mesma origem para testes rápidos do controle em uma 2ª aba do mesmo navegador.
+ */
+export function getLocalControllerTestUrl(slot = 1) {
+  try {
+    if (typeof location !== 'undefined' && (location.protocol === 'http:' || location.protocol === 'https:')) {
+      const pathBase = location.pathname ? location.pathname.replace(/[^/]*$/, '') : '/';
+      const cleanBase = location.origin + (pathBase.endsWith('/') ? pathBase : pathBase + '/');
+      const params = new URLSearchParams({
+        room: MP.roomCode,
+        slot: String(slot),
+        transport: MP.lanDetected ? 'lan' : 'online',
+      });
+      if (MP.lanDetected && MP.wsUrl) params.set('ws', MP.wsUrl);
+      return `${cleanBase}controller.html?${params.toString()}`;
+    }
+  } catch {}
+  return getControllerQRUrl(slot);
+}
+
+/**
+ * Abre o canal de Controle Mobile Sem Fio via Supabase Realtime (funciona no GitHub Pages,
+ * localhost, Wi-Fi e 4G/5G sem precisar de .bat) e, se houver servidor LAN local, também conecta nele.
+ */
+export async function connectPhoneController() {
+  syncGameStateMP();
+  if (!MP.roomCode) MP.roomCode = generateRoomCode();
+  MP.statusText = `Abrindo sala ${MP.roomCode} para Controle Mobile...`;
+  notifyOnlineUpdate();
+
+  if (MP.lanDetected && MP.wsUrl) {
+    connectSignaling(MP.wsUrl, { keepPhone: true });
+  }
+
+  const ok = await joinPhoneControllerChannel({
+    roomCode: MP.roomCode,
+    role: 'host',
+    slot: 0,
+    onJoined: () => {
+      MP.phoneChannelOpen = true;
+      MP.phoneTransport = MP.lanDetected ? 'lan' : 'supabase';
+      MP.statusText = `QR Code pronto (${MP.roomCode})! Escaneie com o celular para parear.`;
+      notifyOnlineUpdate();
+    },
+    onError: () => {
+      MP.phoneChannelOpen = false;
+      MP.statusText = 'Não foi possível conectar ao canal online do controle. Verifique a internet.';
+      notifyOnlineUpdate();
+    },
+    onPresence: (presenceMap) => {
+      let hasP1 = false;
+      let hasP2 = false;
+      for (const meta of presenceMap.values()) {
+        if (meta && meta.role === 'phone') {
+          if (Number(meta.slot) === 1) hasP1 = true;
+          else hasP2 = true;
+        }
+      }
+      const prev1 = MP.phoneP1Connected;
+      const prev2 = MP.phoneP2Connected;
+      MP.phoneP1Connected = hasP1;
+      MP.phoneP2Connected = hasP2;
+      if (!hasP1) MP.remoteP1 = {};
+      if (!hasP2) MP.remoteP2 = {};
+
+      if (hasP1 || hasP2) {
+        MP.peerType = 'phone';
+        if (MP.mode !== 'online') MP.peerConnected = true;
+        const slots = [hasP1 ? 'P1' : '', hasP2 ? 'P2' : ''].filter(Boolean).join(' + ');
+        MP.statusText = `Celular ${slots} conectado via Supabase! (${MP.roomCode})`;
+        if ((hasP1 && !prev1) || (hasP2 && !prev2)) {
+          sendControllerTelemetry(true);
+        }
+      } else {
+        if (MP.peerType === 'phone' && MP.mode !== 'online') {
+          MP.peerConnected = false;
+          MP.peerType = '';
+        }
+        if (prev1 || prev2) {
+          MP.statusText = `Celular desconectado — escaneie novamente (${MP.roomCode})`;
+        }
+      }
+      notifyOnlineUpdate();
+    },
+    onMessage: (msg) => {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'ping') {
+        sendPhoneControllerMessage({ type: 'pong', t: msg.t || 0, slot: msg.slot || 1 });
+        return;
+      }
+      if (msg.type === 'input') {
+        const slot = msg.slot === 1 ? 1 : 2;
+        if (slot === 1 && !MP.phoneP1Connected) {
+          MP.phoneP1Connected = true;
+          MP.peerType = 'phone';
+          if (MP.mode !== 'online') MP.peerConnected = true;
+          notifyOnlineUpdate();
+        } else if (slot === 2 && !MP.phoneP2Connected) {
+          MP.phoneP2Connected = true;
+          MP.peerType = 'phone';
+          if (MP.mode !== 'online') MP.peerConnected = true;
+          notifyOnlineUpdate();
+        }
+        handleNetworkMessage(msg);
+      }
+    },
+  });
+
+  if (!ok) {
+    MP.phoneChannelOpen = false;
+    MP.statusText = MP.lanDetected
+      ? `LAN pronta (${MP.roomCode}) — escaneie o QR Code no mesmo Wi-Fi.`
+      : 'Sem conexão com o Supabase para o Controle Mobile.';
+    notifyOnlineUpdate();
+  }
+  return ok;
+}
+
+export function disconnectPhoneController() {
+  leavePhoneControllerChannel();
+  MP.phoneChannelOpen = false;
+  MP.phoneTransport = 'idle';
+  MP.phoneP1Connected = false;
+  MP.phoneP2Connected = false;
+  MP.remoteP1 = {};
+  MP.remoteP2 = {};
+  if (MP.peerType === 'phone' && MP.mode !== 'online') {
+    MP.peerConnected = false;
+    MP.peerType = '';
+  }
 }
 
 /**
@@ -290,8 +448,8 @@ export function getGuestJoinUrl() {
 /**
  * Conecta ao servidor WebSocket (LAN local ou relay Online configurado) para parear celular ou 2º PC.
  */
-export function connectSignaling(customWsUrl) {
-  disconnectSignaling();
+export function connectSignaling(customWsUrl, { keepPhone = false } = {}) {
+  disconnectSignaling({ keepPhone });
   const targetWs = customWsUrl || MP.wsUrl || (
     typeof location !== 'undefined' && location.protocol.startsWith('http')
       ? `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`
@@ -357,11 +515,19 @@ export function connectSignaling(customWsUrl) {
   return true;
 }
 
-export function disconnectSignaling() {
+export function disconnectSignaling({ keepPhone = false } = {}) {
   if (_pingTimer) { clearInterval(_pingTimer); _pingTimer = null; }
   if (_onlinePingTimer) { clearInterval(_onlinePingTimer); _onlinePingTimer = null; }
   cancelOnlineMatchmaking();
   leaveOnlineRaidRoom();
+  if (!keepPhone) {
+    leavePhoneControllerChannel();
+    MP.phoneChannelOpen = false;
+    MP.phoneTransport = 'idle';
+    MP.phoneP1Connected = false;
+    MP.phoneP2Connected = false;
+    MP.remoteP1 = {};
+  }
   _rtcHandshakeStarted = false;
   if (_ws) {
     try { _ws.close(); } catch {}
@@ -380,10 +546,9 @@ export function disconnectSignaling() {
   MP.onlineTransport = 'idle';
   MP.onlineRoomOpen = false;
   MP.matchmakingState = 'idle';
-  MP.peerConnected = false;
-  MP.peerType = '';
-  MP.remoteP1 = {};
-  MP.remoteP2 = {};
+  MP.peerConnected = keepPhone ? (MP.phoneP1Connected || MP.phoneP2Connected) : false;
+  MP.peerType = keepPhone && (MP.phoneP1Connected || MP.phoneP2Connected) ? 'phone' : '';
+  if (!keepPhone) MP.remoteP2 = {};
   MP.remoteState = null;
 }
 
@@ -445,7 +610,13 @@ function handleNetworkMessage(msg) {
     const slot = msg.slot === 1 ? 1 : 2;
     const mask = msg.mask | 0;
     const target = slot === 1 ? MP.remoteP1 : MP.remoteP2;
+    const prev = slot === 1 ? { ...MP.remoteP1 } : null;
     unpackInputs(mask, target);
+    if (slot === 1 && prev) {
+      for (const k of ['L', 'R', 'U', 'DN', 'J', 'S', 'D', 'LANE']) {
+        if (target[k] && !prev[k]) MP.remoteP1Latch[k] = 1;
+      }
+    }
     if ((mask & INPUT_BITS.PAUSE) && _onRemotePause) {
       _onRemotePause();
     }
@@ -1051,12 +1222,23 @@ export function pollMultiplayerInputs() {
   }
 }
 
+function sendPhoneData(payload) {
+  let sent = false;
+  if (isPhoneControllerChannelOpen()) {
+    sent = sendPhoneControllerMessage(payload) || sent;
+  }
+  if (_ws && _ws.readyState === 1) {
+    try { _ws.send(JSON.stringify(payload)); sent = true; } catch {}
+  }
+  return sent;
+}
+
 export function sendControllerTelemetry(force = false) {
   if (!MP.peerConnected && !MP.phoneP1Connected && !MP.phoneP2Connected && !force) return;
   if (MP.phoneP1Connected || MP.p1Input === 'phone_qr') {
     const p1 = G.p;
     const char1 = G.CUR ? G.CUR.id : 'aix';
-    sendPeerData({
+    sendPhoneData({
       type: 'telemetry',
       room: MP.roomCode,
       slot: 1,
@@ -1069,10 +1251,10 @@ export function sendControllerTelemetry(force = false) {
       paused: !!G.paused,
     });
   }
-  if (MP.phoneP2Connected || isMultiplayerActive()) {
+  if (MP.phoneP2Connected || (isMultiplayerActive() && MP.p2Input === 'phone_qr')) {
     const p2 = G.p2;
     const char2 = G.CUR2 ? G.CUR2.id : MP.p2Char;
-    sendPeerData({
+    sendPhoneData({
       type: 'telemetry',
       room: MP.roomCode,
       slot: 2,
@@ -1089,7 +1271,7 @@ export function sendControllerTelemetry(force = false) {
 
 export function sendControllerRumble(ms = 120, slot = 2) {
   if (!MP.peerConnected && !MP.phoneP1Connected && !MP.phoneP2Connected) return;
-  sendPeerData({ type: 'rumble', room: MP.roomCode, slot, ms });
+  sendPhoneData({ type: 'rumble', room: MP.roomCode, slot, ms });
 }
 
 function broadcastHostSnapshot() {

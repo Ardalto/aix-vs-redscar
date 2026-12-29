@@ -6,13 +6,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>AIX vs REDSCAR — Controle Mobile 2P</title>
+  <title>AIX vs REDSCAR — Controle Mobile Sem Fio</title>
   <style>
     :root {
       --accent: #38bdf8;
       --accent-glow: rgba(56, 189, 248, 0.42);
       --bg: #050b18;
-      --panel: rgba(9, 24, 48, 0.9);
+      --panel: rgba(9, 24, 48, 0.92);
     }
     body.aix {
       --accent: #f472b6;
@@ -20,7 +20,7 @@
     }
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
     html, body {
-      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh; overflow: hidden;
       background: radial-gradient(circle at 50% 25%, #0c2142 0%, #050b18 75%);
       color: #e8f6ff; font-family: "Segoe UI", system-ui, sans-serif;
     }
@@ -34,21 +34,22 @@
       border: 1.5px solid var(--accent); box-shadow: 0 0 18px var(--accent-glow);
       flex-shrink: 0;
     }
-    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; letter-spacing: 0.6px; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 13px; letter-spacing: 0.5px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 8px #f59e0b; flex-shrink: 0; }
     .dot.ok { background: #4ade80; box-shadow: 0 0 10px #4ade80; }
     .dot.err { background: #f43f5e; box-shadow: 0 0 10px #f43f5e; }
-    .hud-mid { display: flex; align-items: center; gap: 10px; flex: 1; max-width: 340px; }
+    .hud-mid { display: flex; align-items: center; gap: 8px; flex: 1; max-width: 340px; }
     .hp-bar { flex: 1; height: 10px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; border: 1px solid rgba(255,255,255,0.2); }
     .hp-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #4ade80, var(--accent)); transition: width 0.12s; }
     .pill {
-      padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 700;
-      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); color: #e2f2ff;
+      padding: 4px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 700;
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); color: #e2f2ff; white-space: nowrap;
     }
+    .pill.ok { background: rgba(20, 83, 45, 0.85); border-color: #4ade80; color: #86efac; }
     .top-btns { display: flex; gap: 6px; }
     .tbtn {
       padding: 6px 10px; border-radius: 8px; border: 1px solid var(--accent);
-      background: rgba(14, 42, 78, 0.88); color: #fff; font-weight: 700; font-size: 12px; cursor: pointer;
+      background: rgba(14, 42, 78, 0.88); color: #fff; font-weight: 700; font-size: 11.5px; cursor: pointer;
     }
     .tbtn:active { transform: scale(0.95); background: var(--accent); color: #050b18; }
 
@@ -73,11 +74,11 @@
       pointer-events: none; transition: transform 0.03s linear;
     }
     .zone-center {
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px;
     }
     .cbtn {
       padding: 10px 18px; border-radius: 999px; border: 1.5px solid rgba(148, 197, 232, 0.55);
-      background: rgba(9, 25, 48, 0.88); color: #e2f2ff; font-weight: 800; font-size: 12px; letter-spacing: 0.8px;
+      background: rgba(9, 25, 48, 0.88); color: #e2f2ff; font-weight: 800; font-size: 12px; letter-spacing: 0.8px; cursor: pointer;
     }
     .cbtn.on { background: var(--accent); color: #050b18; border-color: #fff; }
     .zone-right {
@@ -87,11 +88,11 @@
     .abtn {
       width: 100%; height: 100%; max-width: 112px; max-height: 112px; border-radius: 50%;
       border: 2.5px solid var(--accent); background: radial-gradient(circle at 35% 25%, rgba(30, 84, 146, 0.92), rgba(7, 20, 42, 0.96));
-      color: #ffffff; font-weight: 900; font-size: 15px; letter-spacing: 0.6px;
+      color: #ffffff; font-weight: 900; font-size: 14px; letter-spacing: 0.6px; cursor: pointer;
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
       box-shadow: 0 6px 18px rgba(0,0,0,0.55), 0 0 14px var(--accent-glow);
     }
-    .abtn small { font-size: 10px; opacity: 0.78; font-weight: 700; }
+    .abtn small { font-size: 9.5px; opacity: 0.78; font-weight: 700; }
     .abtn.on { transform: scale(0.92); background: var(--accent); color: #041020; border-color: #ffffff; box-shadow: 0 0 26px var(--accent); }
     .abtn.btn-shoot { border-color: #f97316; }
     .abtn.btn-shoot.on { background: #fb923c; }
@@ -107,21 +108,25 @@
     }
     #connect-panel.hidden { display: none; }
     .cbox {
-      width: 100%; max-width: 400px; padding: 20px; border-radius: 16px;
+      width: 100%; max-width: 410px; padding: 20px; border-radius: 16px;
       background: #081830; border: 2px solid var(--accent); box-shadow: 0 0 28px var(--accent-glow);
-      display: flex; flex-direction: column; gap: 12px;
+      display: flex; flex-direction: column; gap: 11px;
     }
-    .cbox h2 { margin: 0; font-size: 18px; color: #9fe6ff; text-align: center; }
+    .cbox h2 { margin: 0; font-size: 17px; color: #9fe6ff; text-align: center; }
     .cbox label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #b6d8f2; font-weight: 600; }
     .cbox input, .cbox select {
       padding: 10px 12px; border-radius: 8px; border: 1.5px solid #2b5b88;
       background: #040d1d; color: #fff; font-size: 14px; font-weight: 700; touch-action: auto; user-select: text;
     }
     .cbox button {
-      padding: 12px; border-radius: 10px; border: none; font-size: 15px; font-weight: 800;
-      background: linear-gradient(90deg, #0ea5e9, #38bdf8); color: #041020; cursor: pointer;
+      padding: 12px; border-radius: 10px; border: none; font-size: 14.5px; font-weight: 800;
+      background: linear-gradient(90deg, #16a34a, #22c55e); color: #04130a; cursor: pointer;
+    }
+    .cbox button.sec {
+      padding: 9px; font-size: 12px; background: rgba(14, 48, 88, 0.9); color: #9fe6ff; border: 1px solid #38bdf8;
     }
     #err-msg { font-size: 12px; color: #fda4af; text-align: center; min-height: 16px; }
+    #ws-wrap.hidden { display: none; }
   </style>
 </head>
 <body>
@@ -129,7 +134,7 @@
     <header>
       <div class="brand">
         <span class="dot" id="st-dot"></span>
-        <span id="st-label">P2 • AIZ</span>
+        <span id="st-label">P1 • AIX</span>
       </div>
       <div class="hud-mid">
         <div class="hp-bar"><div class="hp-fill" id="hp-fill"></div></div>
@@ -148,6 +153,7 @@
 
       <div class="zone-center">
         <span class="pill" id="room-pill">SALA: ----</span>
+        <span class="pill" id="host-pill">AGUARDANDO PC</span>
         <button class="cbtn" id="btn-pause">START / PAUSA</button>
         <span class="pill" id="lane-pill">RUA 1</span>
       </div>
@@ -156,7 +162,7 @@
         <button class="abtn btn-lane" data-bit="128">RUA<small>TROCAR 3D</small></button>
         <button class="abtn btn-shoot" data-bit="32">ATIRAR<small>SEGURE = CARGA</small></button>
         <button class="abtn btn-dash" data-bit="64">DASH<small>ESQUIVA</small></button>
-        <button class="abtn btn-jump" data-bit="16">PULAR<small>2X PULO DUPLO</small></button>
+        <button class="abtn btn-jump" data-bit="16">PULAR<small>CONFIRMAR / 2X</small></button>
       </div>
     </main>
   </div>
@@ -169,45 +175,83 @@
       </label>
       <label>JOGADOR
         <select id="inp-slot">
-          <option value="2" selected>Jogador 2 (P2 — AIZ)</option>
           <option value="1">Jogador 1 (P1 — AIX)</option>
+          <option value="2">Jogador 2 (P2 — AIZ)</option>
         </select>
       </label>
-      <label>SERVIDOR WEBSOCKET (AUTO-PREENCHIDO PELO QR CODE)
+      <label>MODO DE CONEXÃO
+        <select id="inp-transport">
+          <option value="online">Online — Supabase (Wi-Fi / 4G / 5G)</option>
+          <option value="lan">Rede Local Offline (Servidor LAN .bat)</option>
+        </select>
+      </label>
+      <label id="ws-wrap" class="hidden">SERVIDOR LAN WEBSOCKET
         <input id="inp-ws" placeholder="ws://192.168.x.x:8080/ws">
       </label>
       <div id="err-msg"></div>
       <button id="btn-connect">CONECTAR CONTROLE</button>
+      <button id="btn-try-online" class="sec" style="display:none">USAR CONEXÃO ONLINE (SUPABASE)</button>
     </div>
   </div>
 
-  <script>
+  <script type="module">
+    import {
+      SUPABASE_ANON_JWT,
+      SUPABASE_PUBLISHABLE_KEY,
+      SUPABASE_REALTIME_WS,
+    } from './js/net/SupabaseConfig.js';
+
     const BITS = { L: 1, R: 2, U: 4, DN: 8, J: 16, S: 32, D: 64, LANE: 128, PAUSE: 256 };
+    const CLIENT_ID = 'ph_' + Math.random().toString(36).slice(2, 10);
     const qs = new URLSearchParams(location.search);
     const defaultWs = location.protocol.startsWith('http')
       ? `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`
       : 'ws://192.168.0.100:8080/ws';
 
+    const initTransport = qs.get('transport') === 'lan' || (qs.get('ws') && qs.get('transport') !== 'online')
+      ? 'lan'
+      : 'online';
+
     const state = {
       room: (qs.get('room') || 'RX-0000').toUpperCase(),
-      slot: Number(qs.get('slot') || 2) === 1 ? 1 : 2,
+      slot: Number(qs.get('slot') || 1) === 2 ? 2 : 1,
+      transport: initTransport,
       wsUrl: qs.get('ws') || defaultWs,
       stickMask: 0,
       btnMask: 0,
       lastSentMask: -1,
       ws: null,
+      connected: false,
+      hostPresent: false,
+      topic: '',
+      ref: 1,
+      hbTimer: null,
       pingTs: 0,
     };
 
     const $ = (id) => document.getElementById(id);
     $('inp-room').value = state.room;
     $('inp-slot').value = String(state.slot);
+    $('inp-transport').value = state.transport;
     $('inp-ws').value = state.wsUrl;
+    $('ws-wrap').classList.toggle('hidden', state.transport !== 'lan');
     $('room-pill').textContent = 'SALA: ' + state.room;
     $('st-label').textContent = state.slot === 1 ? 'P1 • AIX' : 'P2 • AIZ';
     if (state.slot === 1) document.body.classList.add('aix');
 
+    $('inp-transport').addEventListener('change', () => {
+      state.transport = $('inp-transport').value;
+      $('ws-wrap').classList.toggle('hidden', state.transport !== 'lan');
+      $('btn-try-online').style.display = 'none';
+    });
+
     let wakeLock = null;
+    let userInteracted = false;
+    window.addEventListener('pointerdown', () => { userInteracted = true; }, { passive: true });
+    function safeVibrate(ms) {
+      if (!userInteracted) return;
+      try { if (navigator.vibrate) navigator.vibrate(ms); } catch {}
+    }
     async function requestWakeLock() {
       try {
         if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
@@ -219,77 +263,279 @@
       if (label) $('st-label').textContent = label;
     }
 
+    function setHostBadge(present) {
+      state.hostPresent = !!present;
+      const el = $('host-pill');
+      if (present) {
+        el.textContent = 'PC CONECTADO';
+        el.className = 'pill ok';
+      } else {
+        el.textContent = 'AGUARDANDO PC';
+        el.className = 'pill';
+      }
+    }
+
+    function nextRef() {
+      return String(state.ref++);
+    }
+
+    function sendRawFrame(obj) {
+      if (state.ws && state.ws.readyState === 1) {
+        try { state.ws.send(JSON.stringify(obj)); return true; } catch {}
+      }
+      return false;
+    }
+
+    function sendPayload(payload) {
+      if (!state.connected || !state.ws || state.ws.readyState !== 1) return;
+      if (state.transport === 'online') {
+        sendRawFrame({
+          topic: state.topic,
+          event: 'broadcast',
+          payload: {
+            type: 'broadcast',
+            event: 'ctrl',
+            payload: { from: CLIENT_ID, data: payload },
+          },
+          ref: nextRef(),
+        });
+      } else {
+        sendRawFrame(payload);
+      }
+    }
+
     function sendMask(extraBit = 0, force = false) {
       const mask = state.stickMask | state.btnMask | extraBit;
       if (!force && mask === state.lastSentMask && !extraBit) return;
       state.lastSentMask = mask;
-      if (state.ws && state.ws.readyState === 1) {
-        state.ws.send(JSON.stringify({ type: 'input', room: state.room, slot: state.slot, mask }));
+      sendPayload({ type: 'input', room: state.room, slot: state.slot, mask });
+    }
+
+    function handleIncomingMessage(m) {
+      if (!m || typeof m !== 'object') return;
+      if (m.type === 'pong' && state.pingTs) {
+        $('ping-pill').textContent = Math.max(1, Math.round(performance.now() - state.pingTs)) + ' ms';
+        setHostBadge(true);
+      } else if (m.type === 'rumble' && (!m.slot || Number(m.slot) === state.slot)) {
+        safeVibrate(Math.min(350, Number(m.ms) || 100));
+      } else if (m.type === 'telemetry' && (!m.slot || Number(m.slot) === state.slot)) {
+        const pct = Math.max(0, Math.min(100, (m.hp / Math.max(1, m.maxHp)) * 100));
+        $('hp-fill').style.width = pct + '%';
+        $('lane-pill').textContent = m.lane === 1 ? 'RUA 2 (FUNDO)' : 'RUA 1 (FRENTE)';
+        document.body.classList.toggle('aix', m.char === 'aix');
+        setDot('ok', `P${state.slot} • ${(m.char || (state.slot === 1 ? 'AIX' : 'AIZ')).toUpperCase()}`);
+        setHostBadge(true);
+      } else if (m.type === 'peer_joined' && m.clientType === 'game') {
+        setHostBadge(true);
       }
     }
 
-    function connect() {
-      state.room = ($('inp-room').value || 'RX-0000').trim().toUpperCase();
-      state.slot = Number($('inp-slot').value) === 1 ? 1 : 2;
-      state.wsUrl = ($('inp-ws').value || defaultWs).trim();
-      $('room-pill').textContent = 'SALA: ' + state.room;
-      document.body.classList.toggle('aix', state.slot === 1);
-      $('err-msg').textContent = 'Conectando...';
-
-      if (state.ws) { try { state.ws.close(); } catch {} }
-      try {
-        state.ws = new WebSocket(state.wsUrl);
-      } catch {
-        $('err-msg').textContent = 'Endereço WebSocket inválido.';
-        return;
+    function cleanupSocket() {
+      if (state.hbTimer) { clearInterval(state.hbTimer); state.hbTimer = null; }
+      state.connected = false;
+      setHostBadge(false);
+      if (state.ws) {
+        try { state.ws.onclose = null; state.ws.onerror = null; state.ws.close(); } catch {}
+        state.ws = null;
       }
+    }
 
-      state.ws.onopen = () => {
-        setDot('ok', `P${state.slot} CONECTADO`);
-        $('connect-panel').classList.add('hidden');
-        $('err-msg').textContent = '';
-        state.ws.send(JSON.stringify({
-          type: 'join', room: state.room, role: 'guest', clientType: 'phone', slot: state.slot,
-        }));
-        sendMask(0, true);
-        requestWakeLock();
-        if (navigator.vibrate) navigator.vibrate(45);
+    function connectSupabaseOnline() {
+      const apiKey = SUPABASE_ANON_JWT || SUPABASE_PUBLISHABLE_KEY;
+      const url = `${SUPABASE_REALTIME_WS}?apikey=${encodeURIComponent(apiKey)}&vsn=1.0.0`;
+      state.topic = `realtime:aix-phone-ctrl-${state.room}`;
+      const joinRef = nextRef();
+
+      const ws = new WebSocket(url);
+      state.ws = ws;
+
+      ws.onopen = () => {
+        sendRawFrame({
+          topic: state.topic,
+          event: 'phx_join',
+          payload: {
+            config: {
+              broadcast: { ack: false, self: false },
+              presence: { key: CLIENT_ID },
+            },
+            access_token: apiKey,
+          },
+          ref: joinRef,
+        });
+        state.hbTimer = setInterval(() => {
+          sendRawFrame({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: nextRef() });
+        }, 25000);
       };
 
-      state.ws.onmessage = (ev) => {
-        let m;
-        try { m = JSON.parse(ev.data); } catch { return; }
-        if (m.type === 'pong' && state.pingTs) {
-          $('ping-pill').textContent = Math.max(1, Math.round(performance.now() - state.pingTs)) + ' ms';
-        } else if (m.type === 'rumble' && (!m.slot || m.slot === state.slot) && navigator.vibrate) {
-          navigator.vibrate(Math.min(350, Number(m.ms) || 100));
-        } else if (m.type === 'telemetry' && (!m.slot || m.slot === state.slot)) {
-          const pct = Math.max(0, Math.min(100, (m.hp / Math.max(1, m.maxHp)) * 100));
-          $('hp-fill').style.width = pct + '%';
-          $('lane-pill').textContent = m.lane === 1 ? 'RUA 2 (FUNDO)' : 'RUA 1 (FRENTE)';
-          document.body.classList.toggle('aix', m.char === 'aix');
-          setDot('ok', `P${state.slot} • ${(m.char || 'AIZ').toUpperCase()}`);
+      const checkPresenceForHost = (presenceObj) => {
+        if (!presenceObj || typeof presenceObj !== 'object') return false;
+        for (const k of Object.keys(presenceObj)) {
+          const entry = presenceObj[k];
+          const metas = entry && Array.isArray(entry.metas) ? entry.metas : [];
+          for (const meta of metas) {
+            if (meta && meta.role === 'host') return true;
+          }
+        }
+        return false;
+      };
+
+      const trackedHosts = new Set();
+
+      ws.onmessage = (ev) => {
+        let frame;
+        try { frame = JSON.parse(ev.data); } catch { return; }
+        if (frame.topic !== state.topic) return;
+
+        if (frame.event === 'phx_reply' && frame.ref === joinRef) {
+          if (frame.payload && frame.payload.status === 'ok') {
+            state.connected = true;
+            setDot('ok', `P${state.slot} ONLINE`);
+            $('connect-panel').classList.add('hidden');
+            $('err-msg').textContent = '';
+            sendRawFrame({
+              topic: state.topic,
+              event: 'presence',
+              payload: {
+                type: 'presence',
+                event: 'track',
+                payload: { id: CLIENT_ID, role: 'phone', slot: state.slot, joinedAt: Date.now() },
+              },
+              ref: nextRef(),
+            });
+            sendMask(0, true);
+            requestWakeLock();
+            safeVibrate(45);
+          } else {
+            setDot('err', 'ERRO SALA');
+            $('err-msg').textContent = 'Não foi possível entrar na sala do Supabase.';
+          }
+          return;
+        }
+
+        if (frame.event === 'presence_state' && frame.payload) {
+          trackedHosts.clear();
+          for (const k of Object.keys(frame.payload)) {
+            const metas = frame.payload[k] && frame.payload[k].metas;
+            if (Array.isArray(metas) && metas.some((m) => m && m.role === 'host')) {
+              trackedHosts.add(k);
+            }
+          }
+          setHostBadge(trackedHosts.size > 0);
+          return;
+        }
+
+        if (frame.event === 'presence_diff' && frame.payload) {
+          const joins = frame.payload.joins || {};
+          const leaves = frame.payload.leaves || {};
+          for (const k of Object.keys(leaves)) trackedHosts.delete(k);
+          for (const k of Object.keys(joins)) {
+            const metas = joins[k] && joins[k].metas;
+            if (Array.isArray(metas) && metas.some((m) => m && m.role === 'host')) {
+              trackedHosts.add(k);
+            }
+          }
+          setHostBadge(trackedHosts.size > 0 || checkPresenceForHost(joins));
+          return;
+        }
+
+        if (frame.event === 'broadcast' && frame.payload && frame.payload.event === 'ctrl') {
+          const p = frame.payload.payload;
+          if (p && p.from !== CLIENT_ID && p.data) {
+            handleIncomingMessage(p.data);
+          }
         }
       };
 
-      state.ws.onerror = () => {
+      ws.onerror = () => {
         setDot('err', 'ERRO REDE');
-        $('err-msg').textContent = 'Não foi possível conectar. Verifique se está no mesmo Wi-Fi/Hotspot do PC.';
+        $('err-msg').textContent = 'Sem conexão com o servidor online. Verifique sua internet.';
       };
 
-      state.ws.onclose = () => {
+      ws.onclose = () => {
+        state.connected = false;
         setDot('err', 'DESCONECTADO');
+        setHostBadge(false);
         $('connect-panel').classList.remove('hidden');
       };
     }
 
-    // Ping periódico + heartbeat de input
+    function connectLanSocket() {
+      let ws;
+      try {
+        ws = new WebSocket(state.wsUrl);
+      } catch {
+        $('err-msg').textContent = 'Endereço WebSocket LAN inválido.';
+        $('btn-try-online').style.display = 'block';
+        return;
+      }
+      state.ws = ws;
+
+      ws.onopen = () => {
+        state.connected = true;
+        setDot('ok', `P${state.slot} LAN OK`);
+        setHostBadge(true);
+        $('connect-panel').classList.add('hidden');
+        $('err-msg').textContent = '';
+        sendRawFrame({
+          type: 'join', room: state.room, role: 'guest', clientType: 'phone', slot: state.slot,
+        });
+        sendMask(0, true);
+        requestWakeLock();
+        safeVibrate(45);
+      };
+
+      ws.onmessage = (ev) => {
+        try { handleIncomingMessage(JSON.parse(ev.data)); } catch {}
+      };
+
+      ws.onerror = () => {
+        setDot('err', 'ERRO LAN');
+        $('err-msg').textContent = 'Servidor LAN não encontrado. Use a conexão Online (Supabase) abaixo!';
+        $('btn-try-online').style.display = 'block';
+      };
+
+      ws.onclose = () => {
+        state.connected = false;
+        setDot('err', 'DESCONECTADO');
+        setHostBadge(false);
+        $('connect-panel').classList.remove('hidden');
+      };
+    }
+
+    function connect() {
+      cleanupSocket();
+      const rawRoom = ($('inp-room').value || 'RX-0000').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      state.room = rawRoom.startsWith('RX-') ? rawRoom : `RX-${rawRoom.slice(0, 4)}`;
+      $('inp-room').value = state.room;
+      state.slot = Number($('inp-slot').value) === 2 ? 2 : 1;
+      state.transport = $('inp-transport').value === 'lan' ? 'lan' : 'online';
+      state.wsUrl = ($('inp-ws').value || defaultWs).trim();
+
+      $('room-pill').textContent = 'SALA: ' + state.room;
+      document.body.classList.toggle('aix', state.slot === 1);
+      $('err-msg').textContent = state.transport === 'online'
+        ? 'Conectando via Supabase (São Paulo)...'
+        : 'Conectando ao servidor LAN...';
+      $('btn-try-online').style.display = 'none';
+
+      if (state.transport === 'online') connectSupabaseOnline();
+      else connectLanSocket();
+    }
+
+    // Ping periódico a cada 2s
     setInterval(() => {
-      if (state.ws && state.ws.readyState === 1) {
+      if (state.connected) {
         state.pingTs = performance.now();
-        state.ws.send(JSON.stringify({ type: 'ping', t: state.pingTs }));
+        sendPayload({ type: 'ping', t: state.pingTs, slot: state.slot });
       }
     }, 2000);
+
+    // Keepalive leve enquanto algum botão/direção está pressionado (evita perda em redes móveis)
+    setInterval(() => {
+      if (state.connected && (state.stickMask || state.btnMask)) {
+        sendMask(0, true);
+      }
+    }, 90);
 
     // Analógico multi-touch
     const base = $('stick-base');
@@ -338,25 +584,39 @@
     base.addEventListener('pointerup', endStick);
     base.addEventListener('pointercancel', endStick);
 
-    // Botões de ação multi-touch independentes
+    // Botões de ação multi-touch independentes (com hold mínimo de 55ms para toques ultrarrápidos nunca se perderem entre frames)
     document.querySelectorAll('.abtn[data-bit]').forEach((btn) => {
       const bit = Number(btn.dataset.bit);
       const activePids = new Set();
+      let downAt = 0;
+      let releaseTimer = null;
       btn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
+        userInteracted = true;
+        if (releaseTimer) { clearTimeout(releaseTimer); releaseTimer = null; }
         activePids.add(e.pointerId);
-        btn.setPointerCapture(e.pointerId);
+        try { btn.setPointerCapture(e.pointerId); } catch {}
+        downAt = performance.now();
         btn.classList.add('on');
         state.btnMask |= bit;
         sendMask(0, true);
-        if (navigator.vibrate) navigator.vibrate(14);
+        safeVibrate(14);
       });
       const release = (e) => {
         activePids.delete(e.pointerId);
         if (activePids.size === 0) {
           btn.classList.remove('on');
-          state.btnMask &= ~bit;
-          sendMask(0, true);
+          const elapsed = performance.now() - downAt;
+          const wait = Math.max(0, 55 - elapsed);
+          const finish = () => {
+            releaseTimer = null;
+            if (activePids.size === 0) {
+              state.btnMask &= ~bit;
+              sendMask(0, true);
+            }
+          };
+          if (wait > 4) releaseTimer = setTimeout(finish, wait);
+          else finish();
         }
       };
       btn.addEventListener('pointerup', release);
@@ -383,6 +643,12 @@
 
     $('btn-cfg').onclick = () => $('connect-panel').classList.toggle('hidden');
     $('btn-connect').onclick = connect;
+    $('btn-try-online').onclick = () => {
+      $('inp-transport').value = 'online';
+      state.transport = 'online';
+      $('ws-wrap').classList.add('hidden');
+      connect();
+    };
 
     // Auto-conecta imediatamente quando aberto via QR Code!
     if (qs.get('room')) {

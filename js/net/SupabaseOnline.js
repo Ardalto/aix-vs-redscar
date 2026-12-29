@@ -524,3 +524,60 @@ export function leaveOnlineRaidRoom() {
     _activeRoomTopic = '';
   }
 }
+
+// ===================== 5. CONTROLE MOBILE SEM FIO (SUPABASE REALTIME) =====================
+
+let _activePhoneTopic = '';
+
+export async function joinPhoneControllerChannel({
+  roomCode,
+  role = 'host',
+  slot = 0,
+  onJoined,
+  onPresence,
+  onMessage,
+  onError,
+}) {
+  leavePhoneControllerChannel();
+  const code = String(roomCode || '').toUpperCase().replace(/[^A-Z0-9-]/g, '');
+  if (!code) return false;
+  _activePhoneTopic = `realtime:aix-phone-ctrl-${code}`;
+
+  const meta = {
+    id: CLIENT_ID,
+    role: role === 'phone' ? 'phone' : 'host',
+    slot: Number(slot) || 0,
+    joinedAt: Date.now(),
+  };
+
+  return supabaseRT.joinChannel(_activePhoneTopic, meta, {
+    onJoined,
+    onError,
+    onPresenceSync: (presenceMap) => {
+      if (onPresence) onPresence(presenceMap);
+    },
+    onBroadcast: (evName, payload) => {
+      if (evName !== 'ctrl' || !payload || payload.from === CLIENT_ID) return;
+      if (onMessage && payload.data) onMessage(payload.data);
+    },
+  });
+}
+
+export function sendPhoneControllerMessage(data) {
+  if (!_activePhoneTopic) return false;
+  return supabaseRT.broadcast(_activePhoneTopic, 'ctrl', {
+    from: CLIENT_ID,
+    data,
+  });
+}
+
+export function leavePhoneControllerChannel() {
+  if (_activePhoneTopic) {
+    supabaseRT.leaveChannel(_activePhoneTopic);
+    _activePhoneTopic = '';
+  }
+}
+
+export function isPhoneControllerChannelOpen() {
+  return !!_activePhoneTopic;
+}
