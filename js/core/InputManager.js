@@ -12,6 +12,7 @@ import { PokiAdapter } from '../platform/PokiAdapter.js';
 import { toggleRushCalibDrawer } from './RushStage3D.js';
 import { handleMultiplayerKey, pollMultiplayerInputs } from '../net/MultiplayerManager.js';
 import { isMultiplayerLobbyOpen, lobbyKey } from '../ui/MultiplayerLobbyUI.js';
+import { isGlobalRankModalOpen, globalRankKey } from '../systems/LeaderboardSystem.js';
 import {
   pushDevCodeToken,
   mapKeyCodeToDevToken,
@@ -290,6 +291,10 @@ export function initInputListeners() {
     if (!e.repeat && !captureState.capK && !(G.scene === 'title' && G.MS && G.MS.scr === 'reg')) {
       const devTok = mapKeyCodeToDevToken(e.code);
       if (devTok) pushDevCodeToken(devTok);
+    }
+    if (isGlobalRankModalOpen()) {
+      globalRankKey(e);
+      return;
     }
     if (isMultiplayerLobbyOpen()) {
       lobbyKey(e);

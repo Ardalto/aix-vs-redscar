@@ -18,6 +18,15 @@
 import { G } from '../core/GameState.js';
 import { readPadDirections, isActionPressed, isRawButtonPressed } from '../core/GamepadAdapter.js';
 import { CFG } from '../core/ConfigManager.js';
+import {
+  getOnlineClientId,
+  startOnlineMatchmaking,
+  cancelOnlineMatchmaking,
+  joinOnlineRaidRoom,
+  updateOnlineRoomPresence,
+  broadcastOnlineRoom,
+  leaveOnlineRaidRoom,
+} from './SupabaseOnline.js';
 
 // Bitmask compacto para transporte de controles (1 byte/uint16 a 60Hz)
 export const INPUT_BITS = Object.freeze({
@@ -114,7 +123,15 @@ export const MP = {
   p2Input: 'kb_split', // 'kb_split' | 'webhid' | 'gamepad' | 'phone_qr'
   role: 'host',        // 'host' | 'guest'
   roomCode: generateRoomCode(),
+  p1Char: 'aix',
   p2Char: 'aiz',
+  p1Name: 'PLAYER1',
+  p2Name: 'PLAYER2',
+  onlineDiff: 'any',          // 'any' | 'e' | 'n' | 'h' | 'x'
+  onlineTransport: 'idle',    // 'idle' | 'webrtc' | 'realtime'
+  onlineRoomOpen: false,
+  matchmakingState: 'idle',   // 'idle' | 'searching' | 'matched'
+  pendingAutoJoinCode: '',
 
   // Estado de rede / servidor LAN
   lanDetected: false,
@@ -160,9 +177,21 @@ let _pingTimer = null;
 let _telemetryTick = 0;
 let _stateSyncTick = 0;
 let _onRemotePause = null;
+let _onRemoteRaidStart = null;
+let _onOnlineUpdate = null;
+let _rtcHandshakeStarted = false;
+let _onlinePingTimer = null;
 
-export function setMultiplayerCallbacks({ onRemotePause } = {}) {
+export function setMultiplayerCallbacks({ onRemotePause, onRemoteRaidStart, onOnlineUpdate } = {}) {
   if (typeof onRemotePause === 'function') _onRemotePause = onRemotePause;
+  if (typeof onRemoteRaidStart === 'function') _onRemoteRaidStart = onRemoteRaidStart;
+  if (typeof onOnlineUpdate === 'function') _onOnlineUpdate = onOnlineUpdate;
+}
+
+function notifyOnlineUpdate() {
+  if (_onOnlineUpdate) {
+    try { _onOnlineUpdate(); } catch {}
+  }
 }
 
 export function isMultiplayerActive() {
@@ -224,9 +253,24 @@ export function getControllerQRUrl(slot = 2) {
 }
 
 /**
+ * Monta o link direto de convite para Raid Online (?raid=RX-XXXX).
+ */
+export function getOnlineInviteUrl(code = MP.roomCode) {
+  const cleanCode = String(code || MP.roomCode || '').toUpperCase();
+  const baseOrigin = typeof location !== 'undefined' && location.origin && location.origin !== 'null'
+    ? location.origin
+    : 'https://ardalto.github.io';
+  const path = typeof location !== 'undefined' && location.pathname
+    ? location.pathname
+    : '/aix-vs-redscar/';
+  return `${baseOrigin}${path}?raid=${encodeURIComponent(cleanCode)}`;
+}
+
+/**
  * Monta a URL de convite para 2º dispositivo (outro PC ou celular jogando na própria tela).
  */
 export function getGuestJoinUrl() {
+  if (MP.mode === 'online') return getOnlineInviteUrl(MP.roomCode);
   const baseOrigin = MP.lanDetected && MP.lanIp
     ? `http://${MP.lanIp}:${MP.lanPort}`
     : (typeof location !== 'undefined' && location.origin && location.origin !== 'null'
@@ -315,6 +359,10 @@ export function connectSignaling(customWsUrl) {
 
 export function disconnectSignaling() {
   if (_pingTimer) { clearInterval(_pingTimer); _pingTimer = null; }
+  if (_onlinePingTimer) { clearInterval(_onlinePingTimer); _onlinePingTimer = null; }
+  cancelOnlineMatchmaking();
+  leaveOnlineRaidRoom();
+  _rtcHandshakeStarted = false;
   if (_ws) {
     try { _ws.close(); } catch {}
     _ws = null;
@@ -329,6 +377,9 @@ export function disconnectSignaling() {
   }
   MP.wsState = 'idle';
   MP.rtcState = 'idle';
+  MP.onlineTransport = 'idle';
+  MP.onlineRoomOpen = false;
+  MP.matchmakingState = 'idle';
   MP.peerConnected = false;
   MP.peerType = '';
   MP.remoteP1 = {};
@@ -346,6 +397,9 @@ function sendPeerData(payload) {
   const txt = JSON.stringify(payload);
   if (_dc && _dc.readyState === 'open') {
     try { _dc.send(txt); return true; } catch {}
+  }
+  if (MP.mode === 'online' && MP.onlineRoomOpen) {
+    return broadcastOnlineRoom('relay', { data: payload });
   }
   if (_ws && _ws.readyState === 1) {
     try { _ws.send(txt); return true; } catch {}
@@ -489,18 +543,330 @@ function handleRtcSignal(msg) {
 function bindDataChannel(dc) {
   dc.onopen = () => {
     MP.rtcState = 'connected';
+    MP.onlineTransport = 'webrtc';
     MP.peerConnected = true;
     MP.peerType = 'browser';
-    MP.statusText = `P2P Conectado! (${MP.roomCode})`;
+    MP.statusText = `WebRTC P2P Conectado! (${MP.roomCode})`;
+    notifyOnlineUpdate();
   };
   dc.onmessage = (ev) => {
     try { handleNetworkMessage(JSON.parse(ev.data)); } catch {}
   };
   dc.onclose = () => {
     MP.rtcState = 'idle';
-    MP.peerConnected = false;
-    MP.statusText = 'Conexão P2P encerrada';
+    if (MP.mode === 'online' && MP.onlineRoomOpen) {
+      MP.onlineTransport = 'realtime';
+      MP.statusText = `P2P fechado — usando Supabase Realtime (${MP.roomCode})`;
+    } else {
+      MP.peerConnected = false;
+      MP.statusText = 'Conexão P2P encerrada';
+    }
+    notifyOnlineUpdate();
   };
+}
+
+// ===================== SUPABASE ONLINE + WEBRTC P2P AUTOMÁTICO =====================
+
+function _setupAutoPeerConnection(isHost) {
+  try {
+    if (_pc) { try { _pc.close(); } catch {} _pc = null; }
+    if (_dc) { try { _dc.close(); } catch {} _dc = null; }
+    _pc = new RTCPeerConnection({
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+      ],
+    });
+    _pc.onicecandidate = (ev) => {
+      if (ev.candidate) {
+        broadcastOnlineRoom('rtc_ice', { candidate: ev.candidate.toJSON() });
+      }
+    };
+    if (isHost) {
+      _dc = _pc.createDataChannel('aix-rush-2p', { ordered: false, maxRetransmits: 0 });
+      bindDataChannel(_dc);
+    } else {
+      _pc.ondatachannel = (ev) => {
+        _dc = ev.channel;
+        bindDataChannel(_dc);
+      };
+    }
+    MP.rtcState = 'connecting';
+    return _pc;
+  } catch {
+    MP.rtcState = 'error';
+    return null;
+  }
+}
+
+async function _initiateAutoWebRTCOffer() {
+  if (_rtcHandshakeStarted || MP.role !== 'host') return;
+  _rtcHandshakeStarted = true;
+  const pc = _setupAutoPeerConnection(true);
+  if (!pc) return;
+  try {
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    broadcastOnlineRoom('rtc_offer', { sdp: pc.localDescription });
+  } catch {
+    MP.rtcState = 'error';
+  }
+}
+
+async function _handleOnlineRoomBroadcast(eventName, payload) {
+  if (!payload || payload.from === getOnlineClientId()) return;
+
+  if (eventName === 'rtc_offer' && MP.role === 'guest' && payload.sdp) {
+    const pc = _setupAutoPeerConnection(false);
+    if (!pc) return;
+    try {
+      await pc.setRemoteDescription(payload.sdp);
+      const ans = await pc.createAnswer();
+      await pc.setLocalDescription(ans);
+      broadcastOnlineRoom('rtc_answer', { sdp: pc.localDescription });
+    } catch {
+      MP.rtcState = 'error';
+    }
+    return;
+  }
+
+  if (eventName === 'rtc_answer' && MP.role === 'host' && _pc && payload.sdp) {
+    try { await _pc.setRemoteDescription(payload.sdp); } catch {}
+    return;
+  }
+
+  if (eventName === 'rtc_ice' && _pc && payload.candidate) {
+    try { await _pc.addIceCandidate(payload.candidate); } catch {}
+    return;
+  }
+
+  if (eventName === 'relay' && payload.data) {
+    if (MP.onlineTransport !== 'webrtc') MP.onlineTransport = 'realtime';
+    handleNetworkMessage(payload.data);
+    return;
+  }
+
+  if (eventName === 'ping_rt') {
+    broadcastOnlineRoom('pong_rt', { t: payload.t });
+    return;
+  }
+
+  if (eventName === 'pong_rt' && payload.t) {
+    MP.pingMs = Math.max(1, Math.round(performance.now() - payload.t));
+    notifyOnlineUpdate();
+    return;
+  }
+
+  if (eventName === 'raid_start') {
+    if (payload.diff && ['e', 'n', 'h', 'x'].includes(payload.diff)) {
+      CFG.df = payload.diff;
+    }
+    if (payload.p1Name) MP.p1Name = payload.p1Name;
+    if (payload.p2Name) MP.p2Name = payload.p2Name;
+    if (payload.p1Char) MP.p1Char = payload.p1Char;
+    if (payload.p2Char) MP.p2Char = payload.p2Char;
+    MP.statusText = 'Raid 2P iniciada pelo Host!';
+    notifyOnlineUpdate();
+    if (_onRemoteRaidStart) _onRemoteRaidStart(payload);
+  }
+}
+
+async function _enterSupabaseRoom(roomCode, role, { name, char, diff = 'n' } = {}) {
+  disconnectSignaling();
+  MP.active = true;
+  MP.mode = 'online';
+  MP.viewMode = 'shared';
+  MP.role = role === 'guest' ? 'guest' : 'host';
+  MP.roomCode = String(roomCode || generateRoomCode()).toUpperCase();
+  const cleanName = String(name || (MP.role === 'host' ? MP.p1Name : MP.p2Name) || 'PLAYER').toUpperCase().slice(0, 12);
+  const cleanChar = char === 'aiz' ? 'aiz' : 'aix';
+  if (MP.role === 'host') {
+    MP.p1Name = cleanName;
+    MP.p1Char = cleanChar;
+  } else {
+    MP.p2Name = cleanName;
+    MP.p2Char = cleanChar;
+  }
+  MP.wsState = 'connecting';
+  MP.statusText = MP.role === 'host'
+    ? `Criando sala ${MP.roomCode} no Supabase...`
+    : `Entrando na sala ${MP.roomCode}...`;
+  syncGameStateMP();
+  notifyOnlineUpdate();
+
+  const ok = await joinOnlineRaidRoom({
+    roomCode: MP.roomCode,
+    role: MP.role,
+    name: cleanName,
+    char: cleanChar,
+    diff: diff === 'any' ? 'n' : diff,
+    onJoined: () => {
+      MP.wsState = 'connected';
+      MP.onlineRoomOpen = true;
+      MP.onlineTransport = 'realtime';
+      MP.statusText = MP.role === 'host'
+        ? `Sala ${MP.roomCode} aberta! Compartilhe o link/código com seu colega.`
+        : `Na sala ${MP.roomCode} — sincronizando com o Host...`;
+      if (_onlinePingTimer) clearInterval(_onlinePingTimer);
+      _onlinePingTimer = setInterval(() => {
+        if (MP.onlineRoomOpen && MP.peerConnected) {
+          if (_dc && _dc.readyState === 'open') {
+            _lastPingSent = performance.now();
+            sendPeerData({ type: 'ping', t: _lastPingSent });
+          } else {
+            broadcastOnlineRoom('ping_rt', { t: performance.now() });
+          }
+        }
+      }, 2500);
+      notifyOnlineUpdate();
+    },
+    onError: () => {
+      MP.wsState = 'error';
+      MP.statusText = 'Falha ao conectar na sala online do Supabase.';
+      notifyOnlineUpdate();
+    },
+    onPeerPresence: (presenceMap) => {
+      const myId = getOnlineClientId();
+      let partner = null;
+      for (const [key, meta] of presenceMap.entries()) {
+        if (key !== myId && meta) { partner = meta; break; }
+      }
+      if (partner) {
+        MP.peerConnected = true;
+        MP.peerType = 'browser';
+        if (MP.role === 'host') {
+          MP.p2Name = partner.name || 'PLAYER2';
+          MP.p2Char = partner.char === 'aiz' ? 'aiz' : 'aix';
+        } else {
+          MP.p1Name = partner.name || 'PLAYER1';
+          MP.p1Char = partner.char === 'aiz' ? 'aiz' : 'aix';
+        }
+        if (MP.onlineTransport !== 'webrtc') {
+          MP.onlineTransport = 'realtime';
+          MP.statusText = `Parceiro ${partner.name} conectado! Negociando WebRTC P2P...`;
+        }
+        if (MP.role === 'host' && !_rtcHandshakeStarted) {
+          _initiateAutoWebRTCOffer();
+        }
+      } else {
+        MP.peerConnected = false;
+        MP.peerType = '';
+        _rtcHandshakeStarted = false;
+        if (_dc) { try { _dc.close(); } catch {} _dc = null; }
+        if (_pc) { try { _pc.close(); } catch {} _pc = null; }
+        MP.statusText = MP.role === 'host'
+          ? `Sala ${MP.roomCode} pronta — aguardando parceiro entrar...`
+          : `Aguardando Host na sala ${MP.roomCode}...`;
+      }
+      notifyOnlineUpdate();
+    },
+    onBroadcast: (evName, payload) => {
+      _handleOnlineRoomBroadcast(evName, payload);
+    },
+  });
+
+  if (!ok) {
+    MP.wsState = 'error';
+    MP.statusText = 'Sem conexão com o Supabase. Verifique sua internet.';
+    notifyOnlineUpdate();
+  }
+  return ok;
+}
+
+export async function createOnlineRaidRoom({ name, char, diff = 'n' } = {}) {
+  const code = generateRoomCode();
+  MP.matchmakingState = 'idle';
+  return _enterSupabaseRoom(code, 'host', { name, char, diff });
+}
+
+export async function joinOnlineRaidByCode(rawCode, { name, char } = {}) {
+  const cleaned = String(rawCode || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').trim();
+  if (!cleaned) {
+    MP.statusText = 'Digite um código de sala válido (ex.: RX-4829 ou 4829).';
+    notifyOnlineUpdate();
+    return false;
+  }
+  const code = cleaned.startsWith('RX-') ? cleaned : `RX-${cleaned.slice(0, 4)}`;
+  MP.matchmakingState = 'idle';
+  return _enterSupabaseRoom(code, 'guest', { name, char });
+}
+
+export async function startRaidMatchmaking({ name, char, diff = 'any' } = {}) {
+  disconnectSignaling();
+  MP.active = true;
+  MP.mode = 'online';
+  MP.viewMode = 'shared';
+  MP.onlineDiff = diff || 'any';
+  MP.matchmakingState = 'searching';
+  MP.statusText = 'Procurando companheiro para a Raid 2P...';
+  syncGameStateMP();
+  notifyOnlineUpdate();
+
+  return startOnlineMatchmaking({
+    name,
+    char,
+    diff: MP.onlineDiff,
+    onStatus: (txt) => {
+      MP.statusText = txt;
+      notifyOnlineUpdate();
+    },
+    onMatched: async ({ role, roomCode, partnerName, partnerChar, diff: resolvedDiff }) => {
+      MP.matchmakingState = 'matched';
+      if (resolvedDiff && ['e', 'n', 'h', 'x'].includes(resolvedDiff)) CFG.df = resolvedDiff;
+      if (role === 'host') {
+        MP.p2Name = partnerName;
+        MP.p2Char = partnerChar;
+      } else {
+        MP.p1Name = partnerName;
+        MP.p1Char = partnerChar;
+      }
+      MP.statusText = `Companheiro encontrado: ${partnerName}! Entrando na sala ${roomCode}...`;
+      notifyOnlineUpdate();
+      await _enterSupabaseRoom(roomCode, role, { name, char, diff: resolvedDiff || 'n' });
+    },
+  });
+}
+
+export function cancelRaidMatchmaking() {
+  cancelOnlineMatchmaking();
+  if (MP.matchmakingState === 'searching') {
+    MP.matchmakingState = 'idle';
+    MP.statusText = 'Busca cancelada.';
+    notifyOnlineUpdate();
+  }
+}
+
+export function syncMyOnlineProfile({ name, char }) {
+  if (!MP.onlineRoomOpen) return;
+  const cleanName = String(name || 'PLAYER').toUpperCase().slice(0, 12);
+  const cleanChar = char === 'aiz' ? 'aiz' : 'aix';
+  if (MP.role === 'host') {
+    MP.p1Name = cleanName;
+    MP.p1Char = cleanChar;
+  } else {
+    MP.p2Name = cleanName;
+    MP.p2Char = cleanChar;
+  }
+  updateOnlineRoomPresence({
+    id: getOnlineClientId(),
+    role: MP.role,
+    name: cleanName,
+    char: cleanChar,
+    diff: CFG.df || 'n',
+    joinedAt: Date.now(),
+  });
+}
+
+export function sendOnlineRaidStart() {
+  if (MP.mode !== 'online' || !MP.onlineRoomOpen) return false;
+  return broadcastOnlineRoom('raid_start', {
+    roomCode: MP.roomCode,
+    diff: CFG.df || 'n',
+    p1Name: MP.p1Name,
+    p2Name: MP.p2Name,
+    p1Char: MP.p1Char,
+    p2Char: MP.p2Char,
+  });
 }
 
 function waitIceGathering(pc, timeoutMs = 1500) {
@@ -793,6 +1159,18 @@ export function resetMultiplayerSession(keepPhoneP1 = false) {
 export function checkAutoJoinFromURL() {
   try {
     const qs = new URLSearchParams(location.search);
+    const raidCode = qs.get('raid');
+    if (raidCode) {
+      const clean = raidCode.toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      MP.pendingAutoJoinCode = clean.startsWith('RX-') ? clean : `RX-${clean.slice(0, 4)}`;
+      MP.active = true;
+      MP.mode = 'online';
+      MP.role = 'guest';
+      MP.roomCode = MP.pendingAutoJoinCode;
+      MP.viewMode = 'shared';
+      syncGameStateMP();
+      return true;
+    }
     const joinCode = qs.get('join');
     if (joinCode) {
       MP.active = true;
@@ -802,7 +1180,11 @@ export function checkAutoJoinFromURL() {
       MP.viewMode = 'shared';
       const wsParam = qs.get('ws');
       if (wsParam) MP.wsUrl = wsParam;
-      connectSignaling(MP.wsUrl);
+      if (MP.mode === 'online') {
+        MP.pendingAutoJoinCode = MP.roomCode;
+      } else {
+        connectSignaling(MP.wsUrl);
+      }
       syncGameStateMP();
       return true;
     }

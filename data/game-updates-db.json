@@ -1,18 +1,18 @@
 {
-  "schemaVersion": "3.3.0",
-  "updatedAt": "2026-12-19",
+  "schemaVersion": "3.4.0",
+  "updatedAt": "2026-12-29",
   "project": "AIX vs REDSCAR — Project X Battle Rush",
   "currentBuild": {
-    "versionName": "Beta Rush 3D PC e Celular (v3.3 — Progressão Linear Fields & Greatbosses)",
+    "versionName": "Beta Rush 3D PC e Celular (v3.4 — Raid Online 2P + Leaderboards Globais Supabase)",
     "folder": "AIX_vs_REDSCAR_Beta_Rush_3D_PC_e_Celular",
     "status": "current_official_version",
-    "releasedAt": "2026-12-19T14:45:00-03:00",
+    "releasedAt": "2026-12-29T12:00:00-03:00",
     "defaultPort": 8080,
-    "jsModulesCount": 54,
-    "serverScriptsCount": 2,
+    "jsModulesCount": 57,
+    "serverScriptsCount": 3,
     "manifestAssetsCount": 41,
     "diskAssetsCount": 49,
-    "totalFilesCount": 121,
+    "totalFilesCount": 125,
     "githubPagesReady": true,
     "analyticsTag": "G-3H4XX92NM2",
     "legacyFoldersPreserved": {
@@ -25,6 +25,7 @@
     "controlsAndOptions": "aixControles1",
     "playerProfile": "aixPlayerProfile1",
     "leaderboard": "aixLeaderboard1",
+    "duoLeaderboard": "aixDuoLeaderboard1",
     "progressionAndAttributes": "aixProgress1",
     "playerRoomLayout": "aixPlayerRoom1"
   },
@@ -58,7 +59,8 @@
     { "id": "UPD-27", "title": "Menu de Pausa HD Selecionavel (PauseMenuUI) com Teclas Comuns do Jogo e Correcao Definitiva do Bug do ENTER", "phase": "UX / Pausa", "status": "implemented", "modules": ["js/ui/PauseMenuUI.js", "js/core/SceneManager.js", "js/core/ConfigManager.js", "js/core/InputManager.js", "js/scenes/GameplayScene.js", "js/main.js"] },
     { "id": "UPD-28", "title": "Suite Multiplayer 2P Hibrida (Single vs Multi, Tela Dividida 3D Horizontal/Vertical e Mesma Tela, 2 Teclados USB/PS2 + WebHID, 2 Gamepads, Celular Controle via QR Code controller.html, WebRTC P2P e Servidor LAN Offline)", "phase": "Multiplayer 2P", "status": "implemented", "modules": ["js/net/QRCodeGen.js", "js/net/MultiplayerManager.js", "js/ui/MultiplayerLobbyUI.js", "controller.html", "server/lan-server.py", "server/lan-server.js", "INICIAR_SERVIDOR_LAN.bat", "js/core/GameState.js", "js/entities/Player.js", "js/core/RushStage3D.js", "js/scenes/GameplayScene.js", "js/scenes/ScenesRenderer.js", "js/scenes/MenuScene.js", "js/ui/CombatHUD.js", "js/core/InputManager.js", "js/main.js"] },
     { "id": "UPD-29", "title": "Navegacao Direcional Completa nas Opcoes (#cfg), Telefone Controle no Single Player, Dropdowns Multiplayer com Painel Explicativo Lateral e QR Codes Abaixo dos Textos", "phase": "UX / Lobby", "status": "implemented", "modules": ["js/core/ConfigManager.js", "js/core/InputManager.js", "css/game.css", "js/net/MultiplayerManager.js", "js/ui/MultiplayerLobbyUI.js", "js/scenes/MenuScene.js", "controller.html"] },
-    { "id": "UPD-30", "title": "Progressao Linear por Fields (+0.75/Field), Separacao Miniboss vs Greatboss (3 Tiers c/ Sorteio 33.33%: Facil 1.0x, Intermediario +20% tam/+50% HP/+0.50 diff, Dificil +50% tam/+100% HP/+0.50 diff) e Margens de Drop por Raridade (Comum/Incomum/Raro/Legendario)", "phase": "Progressao Linear", "status": "implemented", "modules": ["js/systems/FieldProgressionSystem.js", "js/systems/ProgressionSystem.js", "js/core/GameState.js", "js/bosses/RedScar.js", "js/scenes/CorridorFlow.js", "js/scenes/GameplayScene.js", "js/ui/CombatHUD.js", "js/ui/VictoryResultsUI.js"] }
+    { "id": "UPD-30", "title": "Progressao Linear por Fields (+0.75/Field), Separacao Miniboss vs Greatboss (3 Tiers c/ Sorteio 33.33%: Facil 1.0x, Intermediario +20% tam/+50% HP/+0.50 diff, Dificil +50% tam/+100% HP/+0.50 diff) e Margens de Drop por Raridade (Comum/Incomum/Raro/Legendario)", "phase": "Progressao Linear", "status": "implemented", "modules": ["js/systems/FieldProgressionSystem.js", "js/systems/ProgressionSystem.js", "js/core/GameState.js", "js/bosses/RedScar.js", "js/scenes/CorridorFlow.js", "js/scenes/GameplayScene.js", "js/ui/CombatHUD.js", "js/ui/VictoryResultsUI.js"] },
+    { "id": "UPD-31", "title": "Multiplayer Online Raid 2P (Supabase Realtime + WebRTC P2P automatico: Buscar Companheiro, Criar Sala e Convidar ?raid=RX-XXXX, Entrar com Codigo), Multiplayer Offline/LAN recolhido em aba discreta e Leaderboards Online Globais SEPARADOS (Solo em LeaderboardSystem.js + Duo em DuoLeaderboardSystem.js, com hologramas 3D e modais HD proprios)", "phase": "Online / Supabase", "status": "implemented", "modules": ["js/net/SupabaseConfig.js", "js/net/SupabaseOnline.js", "js/net/MultiplayerManager.js", "js/ui/MultiplayerLobbyUI.js", "js/systems/LeaderboardSystem.js", "js/systems/DuoLeaderboardSystem.js", "js/core/InputManager.js", "js/scenes/MenuScene.js", "js/main.js", "server/supabase-schema.sql"] }
   ],
   "devMode": {
     "module": "js/core/DevModeManager.js",

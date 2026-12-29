@@ -10,7 +10,7 @@ import { EventBus, EVENTS } from './core/EventBus.js';
 import { AU } from './core/AudioEngine.js';
 import { PokiAdapter } from './platform/PokiAdapter.js';
 import { setViewportCallbacks, initViewportListeners } from './core/ViewportManager.js';
-import { setConfigHooks, initConfigUI, applyLang, applyVol, applyTouch, cfgOpen, openCfg, renderCfg } from './core/ConfigManager.js';
+import { CFG, setConfigHooks, initConfigUI, applyLang, applyVol, applyTouch, cfgOpen, openCfg, renderCfg } from './core/ConfigManager.js';
 import { setDevModeToggleCallback } from './core/DevModeManager.js';
 import { setSceneHooks, show, startKey, fight, toMenu, requestReturnToMenu } from './core/SceneManager.js';
 import { setInputHooks, initInputListeners, pollPad, clearInputs, GPA, rumble } from './core/InputManager.js';
@@ -29,7 +29,7 @@ import {
   enterPlayerRoom, setPlayerRoomHooks, playerRoomKey, playerRoomPointer, toggleBuildMode,
 } from './scenes/PlayerRoomScene.js';
 import {
-  initMenuState, setMenuHooks, orbReset, menuInput, menuKey, menuPad, menuPointer, menuStep, menuDraw, goToCharFromLobby,
+  initMenuState, setMenuHooks, orbReset, menuInput, menuKey, menuPad, menuPointer, menuStep, menuDraw, goToCharFromLobby, startOnlineRaidFromLobby,
 } from './scenes/MenuScene.js';
 import { initDevLabUI, setDevLabHooks, startLab, labShow } from './ui/DevLabUI.js';
 import { initLeaderboardSystem, leaderboardPointer, cycleLeaderboardLeague } from './systems/LeaderboardSystem.js';
@@ -41,8 +41,13 @@ import { setLabModalHooks, openLabModal, labModalKey, labModalPad, labModalPoint
 import { setContinueModalHooks, continueModalKey, continueModalPad, continueModalPointer } from './ui/ContinueModalUI.js';
 import { setVictoryUIHooks, victoryKey, victoryPad, victoryPointer } from './ui/VictoryResultsUI.js';
 import { setPauseMenuHooks, pauseMenuKey, pauseMenuPad, pauseMenuPointer, pauseMenuHover } from './ui/PauseMenuUI.js';
-import { setMultiplayerLobbyHooks } from './ui/MultiplayerLobbyUI.js';
-import { setMultiplayerCallbacks, checkAutoJoinFromURL, syncGameStateMP } from './net/MultiplayerManager.js';
+import {
+  setMultiplayerLobbyHooks,
+  openOnlineLobbyWithAutoJoin,
+  closeMultiplayerLobby,
+  refreshMultiplayerLobbyIfOpen,
+} from './ui/MultiplayerLobbyUI.js';
+import { MP, setMultiplayerCallbacks, checkAutoJoinFromURL, syncGameStateMP } from './net/MultiplayerManager.js';
 import { initRushCalibUI } from './core/RushStage3D.js';
 
 const DEV_LAB_ENABLED = !new URLSearchParams(location.search).has('release');
@@ -158,9 +163,19 @@ async function boot() {
   });
   setMultiplayerLobbyHooks({
     onStartMatch: () => goToCharFromLobby(),
+    onStartOnlineRaid: (cfg) => startOnlineRaidFromLobby(cfg),
   });
   setMultiplayerCallbacks({
     onRemotePause: () => { if (G.scene === 'play') startKey(); },
+    onOnlineUpdate: () => refreshMultiplayerLobbyIfOpen(),
+    onRemoteRaidStart: (payload) => {
+      closeMultiplayerLobby(true);
+      startOnlineRaidFromLobby({
+        p1Char: (payload && payload.p1Char) || MP.p1Char,
+        p2Char: (payload && payload.p2Char) || MP.p2Char,
+        diff: (payload && payload.diff) || CFG.df || 'n',
+      });
+    },
   });
   syncGameStateMP();
   checkAutoJoinFromURL();
@@ -277,6 +292,19 @@ async function boot() {
   PokiAdapter.gameLoadingFinished();
   hideBootUI();
   AssetLoader.loadProgressive();
+
+  // Auto-join se o jogador entrou via link de convite (?raid=RX-XXXX)
+  if (MP.pendingAutoJoinCode) {
+    const autoCode = MP.pendingAutoJoinCode;
+    MP.pendingAutoJoinCode = '';
+    if (G.MS) {
+      G.MS.scr = 'main';
+      G.MS.pressVisible = true;
+      G.MS.orb.visible = true;
+      G.MS.orb.mat = 1;
+    }
+    openOnlineLobbyWithAutoJoin(autoCode);
+  }
 
   // 7. Único loop central
   startGameLoop({

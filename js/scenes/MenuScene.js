@@ -20,6 +20,7 @@ import {
   setPlayerName,
   generateRandomPlayerName,
   sanitizePlayerName,
+  isGlobalRankModalOpen,
 } from '../systems/LeaderboardSystem.js';
 import { syncActiveCharProg } from '../systems/ProgressionSystem.js';
 import { openSinglePlayerLobby, openMultiplayerLobby, isMultiplayerLobbyOpen } from '../ui/MultiplayerLobbyUI.js';
@@ -333,7 +334,7 @@ function cycleCardDown() {
 
 export function menuInput(a) {
   const m = G.MS;
-  if (!m || cfgOpen() || isMultiplayerLobbyOpen()) return;
+  if (!m || cfgOpen() || isMultiplayerLobbyOpen() || isGlobalRankModalOpen()) return;
 
   if (m.scr === 'press') {
     if (a === 'ok') {
@@ -511,7 +512,7 @@ export function menuPad(gp, B) {
 }
 
 export function menuPointer(e) {
-  if (cfgOpen() || isMultiplayerLobbyOpen() || !G.MS) return;
+  if (cfgOpen() || isMultiplayerLobbyOpen() || isGlobalRankModalOpen() || !G.MS) return;
   const hdW = G.HD_W || 1280;
   const hdH = G.HD_H || 720;
   const pt = canvasPoint(e, hdW, hdH);
@@ -560,6 +561,16 @@ export function menuPointer(e) {
 export function goToCharFromLobby() {
   if (!G.MS) return;
   goToChar();
+}
+
+export function startOnlineRaidFromLobby({ p1Char, diff } = {}) {
+  if (G.MS) {
+    G.MS.cs = p1Char === 'aiz' ? 'aiz' : 'aix';
+    G.MS.diff = (diff && DIFS[diff]) ? diff : (CFG.df || 'n');
+  }
+  G.CUR = G.CH[p1Char === 'aiz' ? 'aiz' : 'aix'] || G.CH.aix;
+  syncActiveCharProg();
+  startGameFromMenu();
 }
 
 export function startGameFromMenu() {
